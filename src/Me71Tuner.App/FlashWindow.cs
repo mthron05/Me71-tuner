@@ -195,7 +195,32 @@ public sealed class FlashWindow : Window
             warnings.Add("ME7Sum isn't set up, so the file's checksums weren't checked.");
         }
 
-        var text = $"Write {Path.GetFileName(path)} to the ECU ({(_diff.IsChecked == true ? "changed sectors only" : "whole flash")})?\n\n" +
+        // Like NefMoto: connect and read the ECU's identification first, and only offer the write if that works.
+        var info = await RunAsync("Read ECU info (check before writing)", EcuFlash.InfoArgs(Connection()), false);
+        if (info is not { Succeeded: true })
+        {
+            MessageBox.Show(this, "Couldn't connect to the ECU and read its identification, so nothing was written. Check the cable, ignition on, and try Slow init.",
+                "Write to ECU", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        var ecuPart = EcuFlash.FindPartNumber(info.Output);
+        var filePart = id is null ? null : EcuFlash.FindPartNumber(id);
+        if (ecuPart is null)
+        {
+            warnings.Add("The ECU answered, but its part number wasn't found in what it sent back. Check the info in the log.");
+        }
+        else if (filePart is not null && !string.Equals(ecuPart, filePart, StringComparison.OrdinalIgnoreCase))
+        {
+            warnings.Add($"The ECU is a {ecuPart} but the file is for {filePart}.");
+        }
+        var ecuVersion = EcuFlash.FindSoftwareVersion(info.Output, ecuPart);
+        var fileVersion = id is null ? null : EcuFlash.FindSoftwareVersion(id, filePart);
+        if (ecuVersion is not null && fileVersion is not null && ecuVersion != fileVersion)
+        {
+            warnings.Add($"The ECU runs software {ecuVersion} but the file is {fileVersion}. Writing a different version is a full software change, not just a tune.");
+        }
+
+        var text = $"Connected to: {ecuPart ?? "unknown part"}{(ecuVersion is null ? "" : " " + ecuVersion)}\n\nWrite {Path.GetFileName(path)} to the ECU ({(_diff.IsChecked == true ? "changed sectors only" : "whole flash")})?\n\n" +
                    (warnings.Count > 0 ? "Warnings:\n  - " + string.Join("\n  - ", warnings) + "\n\n" : "") +
                    "Charger on, ignition on, engine off. Don't interrupt it once it starts.";
         if (MessageBox.Show(this, text, "Write to ECU", MessageBoxButton.YesNo, warnings.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Question,
@@ -206,16 +231,19 @@ public sealed class FlashWindow : Window
         Run("Write file to ECU", EcuFlash.WriteArgs(Connection(), path, _diff.IsChecked == true), true);
     }
 
-    private async void Run(string what, IReadOnlyList<string> args, bool isWrite)
+    private async void Run(string what, IReadOnlyList<string> args, bool isWrite) => await RunAsync(what, args, isWrite);
+
+    private async Task<FlashResult?> RunAsync(string what, IReadOnlyList<string> args, bool isWrite)
     {
+        FlashResult? result = null;
         if (_busy)
         {
-            return;
+            return null;
         }
         if (FindEcuflash() is not { } exe)
         {
             MessageBox.Show(this, "ecuflash.exe wasn't found. It ships in the app's \"flasher\" folder.", "Flash ECU", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
+            return null;
         }
         _busy = true;
         _writing = isWrite;
@@ -224,7 +252,7 @@ public sealed class FlashWindow : Window
         Append($"--- {what} ({DateTime.Now:T}) ---");
         try
         {
-            var result = await EcuFlash.RunAsync(exe, args, line => Dispatcher.BeginInvoke(() => OnLine(line)));
+            result = await EcuFlash.RunAsync(exe, args, line => Dispatcher.BeginInvoke(() => OnLine(line)));
             Append(result.Succeeded ? $"--- {what}: done ---" : $"--- {what} FAILED (exit code {result.ExitCode}) ---");
             if (what == "Read ECU info" && EcuFlash.FindPartNumber(result.Output) is { } part)
             {
@@ -249,6 +277,7 @@ public sealed class FlashWindow : Window
             _writing = false;
             _actions.ForEach(b => b.IsEnabled = true);
         }
+        return result;
     }
 
     private void OnLine(string line)

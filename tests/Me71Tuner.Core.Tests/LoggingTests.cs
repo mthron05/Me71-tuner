@@ -210,5 +210,7 @@ public class EcuFlashTests
         Assert.Equal(42, Me71Tuner.Core.Flashing.EcuFlash.ParsePercent(" 42% "));
         Assert.Null(Me71Tuner.Core.Flashing.EcuFlash.ParsePercent("Connecting..."));
         Assert.Equal("8D0907551M", Me71Tuner.Core.Flashing.EcuFlash.FindPartNumber("VAG number: 8D0907551M  \nSW 0002"));
+        Assert.Equal("0002", Me71Tuner.Core.Flashing.EcuFlash.FindSoftwareVersion("ID: 8D0907551M  2.7l V6/5VT         0002\n", "8D0907551M"));
+        Assert.Null(Me71Tuner.Core.Flashing.EcuFlash.FindSoftwareVersion("8D0907551M", "8D0907551M"));
     }
 }

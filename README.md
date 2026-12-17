@@ -62,8 +62,9 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
    (GPL-3.0, [NefMoto/NefMotoOpenSource](https://github.com/NefMoto/NefMotoOpenSource), commit `cf72e23`). It is
    built by CI from that commit and shipped in the `flasher` folder next to the app as a separate program; none of
    its code is compiled into this app. Read ECU info, read/clear fault codes, read the ECU to a file, and write
-   any 1 MB file you choose (changed sectors only, or the whole flash; ecuflash verifies the write). A backup
-   read is offered but not required. Before writing, the app checks the file's size and ID and runs ME7Sum,
+   any 1 MB file you choose (changed sectors only, or the whole flash; ecuflash verifies the write). Every write first connects
+   and reads the ECU's identification (like NefMoto) and stops if that fails; a full backup read is offered but
+   not required. Before writing, the app checks the file's size and ID and runs ME7Sum,
    and shows any problems for you to decide on.
 9. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
 

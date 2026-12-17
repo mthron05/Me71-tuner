@@ -81,6 +81,32 @@ public static partial class EcuFlash
     }
 
     /// <summary>
+    /// The 4-digit software version that follows the part number (e.g. "0002" in "8D0907551M  2.7l V6/5VT  0002"),
+    /// looked for on the same line as the part number. Null if there isn't one.
+    /// </summary>
+    public static string? FindSoftwareVersion(string text, string? partNumber)
+    {
+        if (partNumber is null)
+        {
+            return null;
+        }
+        foreach (var line in text.Split('\n'))
+        {
+            var at = line.IndexOf(partNumber, StringComparison.OrdinalIgnoreCase);
+            if (at < 0)
+            {
+                continue;
+            }
+            var match = VersionRegex().Match(line[(at + partNumber.Length)..].TrimEnd());
+            if (match.Success)
+            {
+                return match.Groups[1].Value;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Runs ecuflash. Progress updates (ecuflash rewrites them with a carriage return) and every other line of
     /// its error stream go to <paramref name="onLine"/> as they arrive.
     /// </summary>
@@ -150,6 +176,9 @@ public static partial class EcuFlash
             onLine(line.ToString());
         }
     }
+
+    [GeneratedRegex(@"\s(\d{4})$")]
+    private static partial Regex VersionRegex();
 
     [GeneratedRegex(@"^(\d{1,3})%$")]
     private static partial Regex PercentRegex();
