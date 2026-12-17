@@ -10,10 +10,16 @@ public enum MapGroup
     Timing,
     Limiters,
     SensorScaling,
+    ThrottleBody,
+    LaunchAndShift,
 }
 
 /// <summary>One map the app shows. Everything else in the definition stays hidden.</summary>
-public sealed record EssentialMap(string Name, MapGroup Group, string Purpose, string ChangeWhen);
+public sealed record EssentialMap(string Name, MapGroup Group, string Purpose, string ChangeWhen)
+{
+    /// <summary>Only editable when the launch control / no-lift-shift code patch is already in the file.</summary>
+    public bool RequiresAlNlsPatch => Group == MapGroup.LaunchAndShift;
+}
 
 /// <summary>An essential map matched to a concrete XDF entry, or the reason it couldn't be.</summary>
 public sealed record ResolvedMap(EssentialMap Map, XdfTable? Table, string? Problem)
@@ -66,6 +72,19 @@ public static class EssentialMaps
 
         new("DSLGRAD", MapGroup.SensorScaling, "MAP sensor slope", "A higher-range MAP sensor"),
         new("DSLOFS", MapGroup.SensorScaling, "MAP sensor offset", "A higher-range MAP sensor"),
+
+        new("KFMSNWDK", MapGroup.ThrottleBody, "Airflow through the throttle by angle and rpm", "A different throttle body (use the resize tool)"),
+        new("KFWDKMSN", MapGroup.ThrottleBody, "Throttle angle for a desired airflow (inverse of KFMSNWDK)", "A different throttle body (use the resize tool)"),
+        new("WDKUGDN", MapGroup.ThrottleBody, "Angle past which the throttle stops restricting flow", "A different throttle body (use the resize tool)"),
+        new("KFWDKSMX", MapGroup.ThrottleBody, "Maximum desired throttle angle by rpm", "Throttle won't open fully after a swap"),
+        new("KFWDKPP", MapGroup.ThrottleBody, "Fallback throttle angle from load (limp mode)", "Rarely; only for limp-mode behavior"),
+        new("WDKPMXN", MapGroup.ThrottleBody, "Maximum throttle angle for the load plausibility check", "EPC or plausibility faults after a swap"),
+
+        new("LaunchRPM", MapGroup.LaunchAndShift, "2-step: rpm held while the clutch is down and the car is stopped", "Setting launch rpm"),
+        new("SpeedThreshold", MapGroup.LaunchAndShift, "2-step only works below this road speed", "Setting launch rpm"),
+        new("RPMThreshold", MapGroup.LaunchAndShift, "No-lift shift only works above this rpm", "Setting no-lift shift"),
+        new("AccPedalThreshold", MapGroup.LaunchAndShift, "No-lift shift needs at least this much pedal", "Setting no-lift shift"),
+        new("IgnitionCutDuration", MapGroup.LaunchAndShift, "How long spark is cut during a no-lift shift", "Setting no-lift shift"),
     ];
 
     /// <summary>
@@ -113,6 +132,8 @@ public static class EssentialMaps
         MapGroup.Timing => "Timing",
         MapGroup.Limiters => "Limiters",
         MapGroup.SensorScaling => "Sensor scaling",
+        MapGroup.ThrottleBody => "Throttle body",
+        MapGroup.LaunchAndShift => "Launch and no-lift shift",
         _ => group.ToString(),
     };
 }

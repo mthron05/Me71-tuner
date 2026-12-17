@@ -9,7 +9,8 @@ namespace Me71Tuner.Core.Tuning;
 /// </summary>
 public sealed class TuneSession
 {
-    private readonly Dictionary<string, ResolvedMap> _maps;
+    private readonly Dictionary<string, ResolvedMap> _baseMaps;
+    private readonly IReadOnlyList<ResolvedMap> _baseList;
 
     private TuneSession(string stockPath, RomImage stock, XdfDefinition definition, string? identification)
     {
@@ -18,8 +19,8 @@ public sealed class TuneSession
         Working = stock.Clone();
         Definition = definition;
         Identification = identification;
-        Maps = EssentialMaps.Resolve(definition);
-        _maps = Maps.ToDictionary(m => m.Map.Name, StringComparer.Ordinal);
+        _baseList = EssentialMaps.Resolve(definition);
+        _baseMaps = _baseList.ToDictionary(m => m.Map.Name, StringComparer.Ordinal);
     }
 
     public string StockPath { get; }
@@ -33,7 +34,39 @@ public sealed class TuneSession
     /// <summary>The ECU ID string found in the file, e.g. "8D0907551M  2.7l V6/5VT  0002".</summary>
     public string? Identification { get; }
 
-    public IReadOnlyList<ResolvedMap> Maps { get; }
+    /// <summary>The essential maps. Launch settings only become available once the patch is in the working copy.</summary>
+    public IReadOnlyList<ResolvedMap> Maps => _baseList.Select(WithPatchState).ToList();
+
+    /// <summary>Whether the launch control / no-lift shift code is in the working copy.</summary>
+    public bool AlNlsInstalled => AlNlsPatch.IsInstalled(Definition, Working);
+
+    /// <summary>Whether the app added the patch in this session (as opposed to it being in the stock file).</summary>
+    public bool AlNlsAddedThisSession => AlNlsInstalled && !AlNlsPatch.IsInstalled(Definition, Stock);
+
+    /// <summary>Why the patch can't be added to the working copy, or null if it can.</summary>
+    public string? AlNlsInstallProblem => AlNlsPatch.CheckCanInstall(Definition, Working);
+
+    public void InstallAlNls() => AlNlsPatch.Install(Definition, Working);
+
+    /// <summary>Removes a patch added in this session by restoring the stock bytes.</summary>
+    public void RemoveAlNls()
+    {
+        if (!AlNlsAddedThisSession)
+        {
+            throw new InvalidOperationException("Only a patch added in this session can be removed.");
+        }
+        foreach (var (offset, length) in AlNlsPatch.Regions)
+        {
+            Working.WriteBytes(offset, Stock.Bytes.Slice(offset, length));
+        }
+        if (Definition.FindAll(AlNlsPatch.FtomnName).FirstOrDefault(t => t.IsSupported) is { } ftomn)
+        {
+            Working.WriteRaw(ftomn.Data, 0, 0, Stock.ReadRaw(ftomn.Data, 0, 0));
+        }
+    }
+
+    private ResolvedMap WithPatchState(ResolvedMap m) =>
+        m.Map.RequiresAlNlsPatch && m.IsAvailable && !AlNlsInstalled ? m with { Problem = AlNlsPatch.NotInstalled } : m;
 
     /// <summary>
     /// Opens a stock file. Fails if the file isn't a 1 MB image, or if the definition was made for another file.
@@ -69,11 +102,11 @@ public sealed class TuneSession
     }
 
     public ResolvedMap Get(string name) =>
-        _maps.TryGetValue(name, out var map) ? map : throw new KeyNotFoundException($"{name} is not an essential map");
+        _baseMaps.TryGetValue(name, out var map) ? WithPatchState(map) : throw new KeyNotFoundException($"{name} is not an essential map");
 
     public bool TryGetTable(string name, out XdfTable table)
     {
-        if (_maps.TryGetValue(name, out var map) && map.IsAvailable)
+        if (_baseMaps.TryGetValue(name, out var found) && WithPatchState(found) is { IsAvailable: true } map)
         {
             table = map.Table!;
             return true;
@@ -158,6 +191,17 @@ public sealed class TuneSession
                         allowed[offset + i] = true;
                     }
                 }
+            }
+        }
+        if (AlNlsAddedThisSession)
+        {
+            foreach (var (offset, length) in AlNlsPatch.Regions)
+            {
+                Array.Fill(allowed, true, offset, length);
+            }
+            if (Definition.FindAll(AlNlsPatch.FtomnName).FirstOrDefault(t => t.IsSupported) is { } ftomn)
+            {
+                Array.Fill(allowed, true, ftomn.Data.Address, ftomn.Data.ElementSizeBytes);
             }
         }
         var stock = Stock.Bytes;

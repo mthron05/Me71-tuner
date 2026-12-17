@@ -11,6 +11,25 @@
                         ToolTip="Check safety, correct and verify checksums, then save as a new file" />
                 <Button Content="Open NefMoto" Click="OpenNefMoto_Click" ToolTip="Start the NefMoto flasher to write the saved file" />
                 <Separator />
+                <Button x:Name="ThrottleButton" Content="Throttle body resize..." Click="Throttle_Click" IsEnabled="False"
+                        ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
+                <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False"
+                        ToolTip="Add the community launch control and no-lift shift code to this file" />
+                <Button x:Name="InjectorButton" Content="Injector calculator..." Click="Injector_Click" IsEnabled="False"
+                        ToolTip="Work out KRKTE from your injector's flow and fuel pressure" />
+                <Separator />
+                <Button x:Name="SaveProfileButton" Content="Save profile..." Click="SaveProfile_Click" IsEnabled="False"
+                        ToolTip="Save your current edits as a named profile, e.g. 91 or E85" />
+                <Button x:Name="LoadProfileButton" Content="Load profile..." Click="LoadProfile_Click" IsEnabled="False"
+                        ToolTip="Reset to stock and apply a saved profile" />
+                <Button x:Name="CompareProfileButton" Content="Compare with profile..." Click="CompareProfile_Click" IsEnabled="False"
+                        ToolTip="List which maps differ between your current edits and a saved profile" />
+                <Separator />
+                <CheckBox x:Name="AutoLinked" Content="Update linked maps" IsChecked="True" VerticalAlignment="Center"
+                          ToolTip="Rebuild inverse maps (KFMIRL/KFMIOP, KFMSNWDK/KFWDKMSN) and keep NMAXF 300 rpm above NMAX" />
+                <CheckBox x:Name="MirrorCams" Content="Mirror KFZW/KFZW2 edits" IsChecked="False" VerticalAlignment="Center" Margin="8,0,0,0"
+                          ToolTip="Apply the same change to the other cam-state map (KFZW and KFZW2, KFZWOP and KFZWOP2)" />
+                <Separator />
                 <Button Content="Set ME7Sum location..." Click="SetMe7Sum_Click" />
                 <Button Content="Set NefMoto location..." Click="SetNefMoto_Click" />
             </ToolBar>
@@ -51,6 +70,7 @@
                     </DockPanel>
                     <TextBlock x:Name="MapDescription" TextWrapping="Wrap" Foreground="Gray" />
                     <TextBlock x:Name="MapAxes" TextWrapping="Wrap" Foreground="Gray" />
+                    <TextBlock x:Name="LinkedInfo" TextWrapping="Wrap" Foreground="SteelBlue" />
                 </StackPanel>
 
                 <DataGrid x:Name="MapGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"

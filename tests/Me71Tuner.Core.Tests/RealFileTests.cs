@@ -49,4 +49,159 @@ public class RealFileTests(ITestOutputHelper output)
         Assert.Empty(SafetyChecker.Check(session)); // an untouched stock file must raise nothing
         Assert.Empty(session.Changes());
     }
+
+    [Fact]
+    public void ThrottleRescaleKeepsTheModelConsistent()
+    {
+        if (Paths() is not { } paths)
+        {
+            return;
+        }
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        if (!ThrottleRescaler.Maps.All(m => session.Get(m).IsAvailable))
+        {
+            output.WriteLine("Throttle maps not in this definition; skipped.");
+            return;
+        }
+        var stockUg = session.ReadStock("WDKUGDN");
+        var result = ThrottleRescaler.Apply(session, 68, 80);
+        output.WriteLine($"Area ratio {result.AreaRatio:0.###}; notes: {string.Join(" | ", result.Notes)}");
+
+        var stock = session.ReadStock("KFMSNWDK");
+        var now = session.ReadWorking("KFMSNWDK");
+        Assert.InRange(now[5, 2], (stock[5, 2] * result.AreaRatio) - 0.051, (stock[5, 2] * result.AreaRatio) + 0.051); // 0.1 kg/h steps
+
+        var mismatch = ThrottleRescaler.WorstInverseMismatch(session);
+        output.WriteLine($"Worst KFWDKMSN mismatch: {mismatch:0.###}% throttle");
+        Assert.NotNull(mismatch);
+        Assert.True(mismatch < 0.5);
+
+        var ug = session.ReadWorking("WDKUGDN");
+        for (var n = 0; n < ug.GetLength(1); n++)
+        {
+            Assert.True(ug[0, n] <= stockUg[0, n] + 0.01, $"WDKUGDN point {n} should not open further with a bigger throttle");
+        }
+        output.WriteLine("WDKUGDN stock: " + string.Join(", ", Enumerable.Range(0, ug.GetLength(1)).Select(n => stockUg[0, n].ToString("0.#"))));
+        output.WriteLine("WDKUGDN new:   " + string.Join(", ", Enumerable.Range(0, ug.GetLength(1)).Select(n => ug[0, n].ToString("0.#"))));
+
+        Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Severity == Severity.Error);
+        Assert.False(session.Get("LaunchRPM").IsAvailable); // stock file has no launch patch
+
+        // Applying twice must not compound.
+        ThrottleRescaler.Apply(session, 68, 80);
+        Assert.Equal(now[5, 2], session.ReadWorking("KFMSNWDK")[5, 2]);
+    }
+
+    [Fact]
+    public void LaunchPatchInstallsOnlyIntoItsOwnBytes()
+    {
+        if (Paths() is not { } paths)
+        {
+            return;
+        }
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        if (!session.Get("LaunchRPM").Map.RequiresAlNlsPatch || session.Definition.FindAll("LaunchRPM").Count == 0)
+        {
+            output.WriteLine("Definition has no launch settings; skipped.");
+            return;
+        }
+        Assert.Null(session.AlNlsInstallProblem);
+        session.InstallAlNls();
+        Assert.True(session.AlNlsInstalled);
+        Assert.True(session.AlNlsAddedThisSession);
+        Assert.NotNull(session.AlNlsInstallProblem); // can't install twice
+
+        // The guide's defaults read back through the definition.
+        Assert.Equal(4500, session.ReadWorking("LaunchRPM")[0, 0]);
+        Assert.Equal(5500, session.ReadWorking("RPMThreshold")[0, 0]);
+        Assert.Equal(200, session.ReadWorking("IgnitionCutDuration")[0, 0]);
+        Assert.InRange(session.ReadWorking("SpeedThreshold")[0, 0], 3.29, 3.30);
+        Assert.InRange(session.ReadWorking("AccPedalThreshold")[0, 0], 90.1, 90.3);
+
+        // Hook matches the definition's JumpToALNLS value (0xE80088DA, LSB first).
+        var jump = session.Definition.FindAll("JumpToALNLS").Single();
+        Assert.Equal(0xE80088DAL, session.Working.ReadRaw(jump.Data, 0, 0));
+
+        // Exactly the patch bytes and FTOMN changed.
+        var changedBytes = 0;
+        for (var i = 0; i < session.Stock.Length; i++)
+        {
+            if (session.Stock.Bytes[i] != session.Working.Bytes[i])
+            {
+                changedBytes++;
+            }
+        }
+        output.WriteLine($"{changedBytes} bytes changed");
+        Assert.InRange(changedBytes, 140, 156);
+        Assert.False(session.HasChangesOutsideEssentialMaps());
+
+        var findings = SafetyChecker.Check(session);
+        Assert.Contains(findings, f => f.Map == "Launch" && f.Severity == Severity.Warning);
+        Assert.DoesNotContain(findings, f => f.Severity == Severity.Error);
+
+        session.SetValue("LaunchRPM", 0, 0, 7500);
+        Assert.Contains(SafetyChecker.Check(session), f => f.Map == "LaunchRPM" && f.Severity == Severity.Error);
+
+        session.RemoveAlNls();
+        Assert.True(session.Stock.Bytes.SequenceEqual(session.Working.Bytes));
+    }
+
+    [Fact]
+    public void InversePairsStayInverses()
+    {
+        if (Paths() is not { } paths)
+        {
+            return;
+        }
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+
+        // Raise requested load at 4000 rpm, 70% torque by 10%.
+        var y = session.YAxis("KFMIRL");
+        var x = session.XAxis("KFMIRL");
+        var row = Enumerable.Range(0, y.Count).First(i => y[i] >= 4000);
+        var col = Enumerable.Range(0, x.Count).First(i => x[i] >= 40);
+        var before = session.ReadWorking("KFMIRL")[row, col];
+        session.SetValue("KFMIRL", row, col, before + 10);
+        var updates = LinkedMaps.Apply(session, "KFMIRL", [(row, col, 10)], mirrorCamStates: true);
+        foreach (var u in updates)
+        {
+            output.WriteLine($"{u.Map}: {u.Reason}");
+        }
+        Assert.Contains(updates, u => u.Map == "KFMIOP" && u.Reason.StartsWith("rebuilt", StringComparison.Ordinal));
+
+        // At every KFMIOP grid point, feeding its torque back through KFMIRL must give that grid point's load.
+        // (Between grid points both maps interpolate linearly on different axes, so small differences remain.)
+        var kfmirl = session.ReadWorking("KFMIRL");
+        var kfmiop = session.ReadWorking("KFMIOP");
+        var loadAxis = session.XAxis("KFMIOP");
+        var rpmIop = session.YAxis("KFMIOP");
+        var worst = 0.0;
+        for (var n = 0; n < rpmIop.Count; n++)
+        {
+            var loadCurve = Enumerable.Range(0, x.Count)
+                .Select(j => ThrottleRescaler.Interpolate(y, Enumerable.Range(0, y.Count).Select(i => kfmirl[i, j]).ToArray(), rpmIop[n])).ToArray();
+            for (var k = 0; k < loadAxis.Count; k++)
+            {
+                if (loadAxis[k] <= loadCurve[0] || loadAxis[k] >= loadCurve.Max() - 0.05)
+                {
+                    continue; // outside what KFMIRL reaches at this rpm
+                }
+                var load = ThrottleRescaler.Interpolate(x, loadCurve, kfmiop[n, k]);
+                worst = Math.Max(worst, Math.Abs(load - loadAxis[k]));
+            }
+        }
+        output.WriteLine($"Worst KFMIOP grid-point error: {worst:0.###}% load");
+        Assert.True(worst < 0.5, "KFMIOP must invert KFMIRL at its own grid points");
+
+        // NMAXF follows NMAX.
+        session.SetValue("NMAX", 0, 0, 7100);
+        Assert.Contains(LinkedMaps.Apply(session, "NMAX", [], false), u => u.Map == "NMAXF");
+        Assert.Equal(7400, session.ReadWorking("NMAXF")[0, 0]);
+
+        // KFZW2 mirrors KFZW.
+        var zw2 = session.ReadWorking("KFZW2")[3, 3];
+        session.SetValue("KFZW", 3, 3, session.ReadWorking("KFZW")[3, 3] + 1.5);
+        LinkedMaps.Apply(session, "KFZW", [(3, 3, 1.5)], mirrorCamStates: true);
+        Assert.Equal(zw2 + 1.5, session.ReadWorking("KFZW2")[3, 3], 3);
+    }
 }

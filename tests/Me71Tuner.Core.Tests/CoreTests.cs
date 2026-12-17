@@ -227,3 +227,79 @@ public class ChecksumGateTests
     public void InterpretsMe7SumOutput(int exitCode, string output, bool ok) =>
         Assert.Equal(ok, Me7SumTool.Interpret(exitCode, output).Ok);
 }
+
+public class ThrottleMathTests
+{
+    [Fact]
+    public void InterpolatesAndInvertsWithClamping()
+    {
+        double[] xs = [0, 10, 20];
+        double[] ys = [0, 100, 300];
+        Assert.Equal(50, ThrottleRescaler.Interpolate(xs, ys, 5), 6);
+        Assert.Equal(300, ThrottleRescaler.Interpolate(xs, ys, 99), 6);
+        Assert.Equal(15, ThrottleRescaler.InverseInterpolate(xs, ys, 200), 6);
+        Assert.Equal(0, ThrottleRescaler.InverseInterpolate(xs, ys, -5), 6);
+        Assert.Equal(20, ThrottleRescaler.InverseInterpolate(xs, ys, 1000), 6);
+    }
+
+    [Fact]
+    public void LaunchSettingsAreLockedWithoutThePatch()
+    {
+        var session = TuneSession.Open(TestRom.WriteImage(TestRom.TempDir()), TestRom.Definition());
+        Assert.False(session.AlNlsInstalled);
+        Assert.False(session.Get("LaunchRPM").IsAvailable);
+    }
+}
+
+public class ProfileAndInjectorTests
+{
+    [Fact]
+    public void KrkteMatchesS4WikiExamples()
+    {
+        // S4wiki: stock S4 injectors (349 cc/min at 4 bar) give 0.0944; RS4 (480 cc/min at 4 bar) give 0.0686.
+        Assert.Equal(0.0944, InjectorMath.Krkte(349, 4, 4), 3);
+        Assert.Equal(0.0686, InjectorMath.Krkte(480, 4, 4), 3);
+        // Rated at 3 bar, run at 4 bar: flow scales with sqrt(4/3).
+        Assert.Equal(1065 * Math.Sqrt(4.0 / 3.0), InjectorMath.FlowAtPressure(1065, 3, 4), 6);
+        Assert.Equal(2 * InjectorMath.Krkte(1065, 3, 4), InjectorMath.Krkte(1065, 3, 4, 2.0), 9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => InjectorMath.Krkte(0, 3, 4));
+    }
+
+    [Fact]
+    public void ProfilesSaveLoadAndCompare()
+    {
+        var dir = TestRom.TempDir();
+        var stock = TestRom.WriteImage(dir);
+        var session = TuneSession.Open(stock, TestRom.Definition());
+        session.SetValue("LDRXN", 0, 1, 160);
+        session.SetValue("KFZW", 1, 0, 20.25);
+
+        var path = Path.Combine(dir, "e85.json");
+        TuneProfile.Capture(session, "E85", "test").Save(path);
+        var loaded = TuneProfile.Load(path);
+        Assert.Equal("E85", loaded.Name);
+        Assert.Equal(2, loaded.Maps.Count);
+
+        var fresh = TuneSession.Open(stock, TestRom.Definition());
+        Assert.Equal(2, loaded.CompareWith(fresh).Count);
+        Assert.Empty(loaded.ApplyTo(fresh));
+        Assert.Equal(160, fresh.ReadWorking("LDRXN")[0, 1], 1);
+        Assert.Equal(20.25, fresh.ReadWorking("KFZW")[1, 0]);
+        Assert.Empty(loaded.CompareWith(fresh));
+
+        // Loading resets edits that aren't in the profile.
+        fresh.SetValue("NMAX", 0, 0, 6900);
+        loaded.ApplyTo(fresh);
+        Assert.Equal(6800, fresh.ReadWorking("NMAX")[0, 0]);
+    }
+
+    [Fact]
+    public void ProfilesRefuseOtherSoftware()
+    {
+        var dir = TestRom.TempDir();
+        var session = TuneSession.Open(TestRom.WriteImage(dir), TestRom.Definition());
+        var profile = TuneProfile.Capture(session, "x");
+        profile.Definition = "8D0907551M-0001";
+        Assert.Throws<InvalidOperationException>(() => profile.ApplyTo(session));
+    }
+}

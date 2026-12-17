@@ -44,6 +44,16 @@ public sealed class RomImage
         return ascii[index..end].Trim();
     }
 
+    /// <summary>Overwrites bytes in place. The image never changes length.</summary>
+    public void WriteBytes(int offset, ReadOnlySpan<byte> data)
+    {
+        if (offset < 0 || offset + data.Length > _bytes.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(offset), $"0x{offset:X} + {data.Length} bytes is outside the image");
+        }
+        data.CopyTo(_bytes.AsSpan(offset));
+    }
+
     public long ReadRaw(EmbeddedData data, int row, int col)
     {
         var offset = CheckedOffset(data, row, col);

@@ -102,6 +102,201 @@ public partial class MainWindow : Window
         ShowMap(null);
         RefreshFindings();
         UpdateChecksumStatus();
+        UpdateToolButtons();
+    }
+
+    private void UpdateToolButtons()
+    {
+        ThrottleButton.IsEnabled = _session is not null && ThrottleRescaler.Maps.All(m => _session.Get(m).IsAvailable);
+        LaunchButton.IsEnabled = _session is not null;
+        InjectorButton.IsEnabled = _session?.Get("KRKTE").IsAvailable == true;
+        SaveProfileButton.IsEnabled = _session is not null;
+        LoadProfileButton.IsEnabled = _session is not null;
+        CompareProfileButton.IsEnabled = _session is not null;
+        LaunchButton.Content = _session?.AlNlsAddedThisSession == true ? "Remove 2-step / no-lift shift" : "Install 2-step / no-lift shift...";
+    }
+
+    private void Throttle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var input = new BoreDialog { Owner = this };
+        if (input.ShowDialog() != true)
+        {
+            return;
+        }
+        try
+        {
+            var result = ThrottleRescaler.Apply(_session, input.StockBoreMm, input.NewBoreMm);
+            BuildTree();
+            ShowMap("KFMSNWDK");
+            RefreshFindings();
+            MessageBox.Show(this,
+                $"Rescaled {string.Join(", ", result.ChangedMaps)} for a {input.NewBoreMm:0.#} mm throttle (stock {input.StockBoreMm:0.#} mm). " +
+                $"Airflow at each angle is now {result.AreaRatio:0.###} times stock.\n\n" + string.Join("\n\n", result.Notes),
+                "Throttle maps rescaled", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            MessageBox.Show(this, ex.Message, "Can't rescale", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void Launch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        if (_session.AlNlsAddedThisSession)
+        {
+            _session.RemoveAlNls();
+            AfterPatchChange();
+            return;
+        }
+        if (_session.AlNlsInstallProblem is { } problem)
+        {
+            MessageBox.Show(this, problem, "Can't add 2-step / no-lift shift", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var confirm = MessageBox.Show(this,
+            "This adds setzi62's launch control and no-lift shift code (from the S4wiki guide) to the file:\n\n" +
+            "  - 2-step: holds launch rpm while the clutch is down and the car is nearly stopped.\n" +
+            "  - No-lift shift: cuts spark briefly when you press the clutch at high rpm with the pedal down.\n\n" +
+            "Before you flash it:\n" +
+            "  - The guide says it needs the later-style coil driver. Older coil packs can burn, or a fuse can blow.\n" +
+            "  - It is hard on the engine, turbos, cats and drivetrain.\n" +
+            "  - This code hasn't been tested on a running car by this app. Have boot-mode recovery ready.\n\n" +
+            "Add it to the working copy? You can still remove it before saving.",
+            "Add 2-step / no-lift shift", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+        _session.InstallAlNls();
+        AfterPatchChange();
+        ShowMap("LaunchRPM");
+    }
+
+    private void Injector_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var current = _session.ReadWorking("KRKTE")[0, 0];
+        var dialog = new InjectorDialog(current) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+        var stored = _session.SetValue("KRKTE", 0, 0, dialog.Krkte);
+        ShowMap("KRKTE");
+        OnMapEdited();
+        LinkedInfo.Text = $"KRKTE set to {stored:0.#####} ms/% (was {current:0.#####}).";
+    }
+
+    private string ProfilesFolder()
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(_session!.StockPath) ?? ".", "Me71Tuner profiles");
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    private void SaveProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var dialog = new SaveFileDialog
+        {
+            Title = "Save profile (for example 91 or E85)",
+            Filter = "Tune profile (*.me71profile.json)|*.me71profile.json",
+            InitialDirectory = ProfilesFolder(),
+            FileName = "91.me71profile.json",
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+        var name = Path.GetFileName(dialog.FileName).Replace(".me71profile.json", "", StringComparison.OrdinalIgnoreCase);
+        var profile = TuneProfile.Capture(_session, name);
+        profile.Save(dialog.FileName);
+        MessageBox.Show(this, $"Saved profile \"{name}\" with {profile.Maps.Count} changed maps{(profile.LaunchPatch ? " and the 2-step / no-lift shift patch" : "")}.",
+            "Profile saved", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private TuneProfile? PickProfile(string title)
+    {
+        var dialog = new OpenFileDialog { Title = title, Filter = "Tune profile (*.me71profile.json)|*.me71profile.json", InitialDirectory = ProfilesFolder() };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return null;
+        }
+        try
+        {
+            return TuneProfile.Load(dialog.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            MessageBox.Show(this, ex.Message, "Can't read profile", MessageBoxButton.OK, MessageBoxImage.Error);
+            return null;
+        }
+    }
+
+    private void LoadProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null || PickProfile("Load profile") is not { } profile)
+        {
+            return;
+        }
+        if (_session.Changes().Count > 0 || _session.AlNlsAddedThisSession)
+        {
+            if (MessageBox.Show(this, "Loading a profile replaces all your current edits. Continue?", "Load profile",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+        try
+        {
+            var warnings = profile.ApplyTo(_session);
+            AfterPatchChange();
+            ShowMap(_selectedMap);
+            MessageBox.Show(this, $"Loaded \"{profile.Name}\" ({profile.Maps.Count} maps).{(warnings.Count > 0 ? "\n\n" + string.Join("\n", warnings) : "")}",
+                "Profile loaded", MessageBoxButton.OK, warnings.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        }
+        catch (InvalidOperationException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Can't load profile", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void CompareProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null || PickProfile("Compare with profile") is not { } profile)
+        {
+            return;
+        }
+        var differences = profile.CompareWith(_session);
+        var text = differences.Count == 0
+            ? $"Your current edits match \"{profile.Name}\" exactly."
+            : $"Maps that differ from \"{profile.Name}\":\n\n" + string.Join("\n", differences.Select(d => $"  {d.Map}: {d.DifferentCells} cells"));
+        if (profile.LaunchPatch != _session.AlNlsAddedThisSession)
+        {
+            text += $"\n\n2-step / no-lift shift patch: {(profile.LaunchPatch ? "in the profile" : "not in the profile")}, {(_session.AlNlsAddedThisSession ? "added now" : "not added now")}.";
+        }
+        MessageBox.Show(this, text, "Compare with profile", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void AfterPatchChange()
+    {
+        BuildTree();
+        RefreshFindings();
+        UpdateToolButtons();
     }
 
     private void BuildTree()
@@ -162,6 +357,10 @@ public partial class MainWindow : Window
 
     private void ShowMap(string? name)
     {
+        if (name != _selectedMap)
+        {
+            LinkedInfo.Text = "";
+        }
         _selectedMap = name;
         MapGrid.Columns.Clear();
         MapGrid.ItemsSource = null;
@@ -199,7 +398,13 @@ public partial class MainWindow : Window
             : $"Values in {Unit(table.Units)}. Columns: {Unit(transpose ? yUnits : xUnits)}. Rows: {Unit(transpose ? xUnits : yUnits)}. Description: {table.Description}";
 
         var session = _session;
-        MapCell Cell(int r, int c) => new(working[r, c], stock[r, c], v => session.SetValue(name, r, c, v));
+        MapCell Cell(int r, int c) => new(working[r, c], stock[r, c], v =>
+        {
+            var old = session.ReadWorking(name)[r, c];
+            var stored = session.SetValue(name, r, c, v);
+            ApplyLinked(name, [(r, c, stored - old)]);
+            return stored;
+        });
 
         var rows = new List<MapRow>();
         int displayColumns;
@@ -261,6 +466,27 @@ public partial class MainWindow : Window
         return style;
     }
 
+    private void ApplyLinked(string editedMap, IReadOnlyList<(int Row, int Col, double Delta)> deltas)
+    {
+        if (_session is null || AutoLinked.IsChecked != true && MirrorCams.IsChecked != true)
+        {
+            return;
+        }
+        IReadOnlyList<LinkedUpdate> updates;
+        if (AutoLinked.IsChecked == true)
+        {
+            updates = LinkedMaps.Apply(_session, editedMap, deltas, MirrorCams.IsChecked == true);
+        }
+        else
+        {
+            // Mirroring only.
+            updates = LinkedMaps.MirrorPairs.Any(p => p.A == editedMap || p.B == editedMap)
+                ? LinkedMaps.Apply(_session, editedMap, deltas, mirrorCamStates: true).Where(u => LinkedMaps.MirrorPairs.Any(p => p.A == u.Map || p.B == u.Map)).ToList()
+                : [];
+        }
+        LinkedInfo.Text = updates.Count == 0 ? "" : "Linked: " + string.Join("; ", updates.Select(u => $"{u.Map} {u.Reason}"));
+    }
+
     private void OnMapEdited()
     {
         RefreshTreeLabels();
@@ -274,6 +500,15 @@ public partial class MainWindow : Window
             return;
         }
         _session.RevertToStock(_selectedMap);
+        // Inverse partners go back to stock together, so they stay a matching pair.
+        foreach (var partner in new[] { ("KFMIRL", "KFMIOP"), ("KFMSNWDK", "KFWDKMSN") }
+                     .Where(p => p.Item1 == _selectedMap || p.Item2 == _selectedMap)
+                     .Select(p => p.Item1 == _selectedMap ? p.Item2 : p.Item1)
+                     .Where(p => _session.Get(p).IsAvailable))
+        {
+            _session.RevertToStock(partner);
+            LinkedInfo.Text = $"Linked: {partner} also reverted to stock";
+        }
         ShowMap(_selectedMap);
         OnMapEdited();
     }
@@ -313,7 +548,7 @@ public partial class MainWindow : Window
     private void UpdateSaveButton() =>
         SaveButton.IsEnabled = _session is not null
             && _stockChecksumsVerified
-            && _session.Changes().Count > 0
+            && (_session.Changes().Count > 0 || _session.AlNlsAddedThisSession)
             && SafetyChecker.CanSave(_findings, AcknowledgeWarnings.IsChecked == true);
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -352,6 +587,10 @@ public partial class MainWindow : Window
             {
                 _lastSavedPath = result.Path;
                 var changes = string.Join("\n", _session.Changes().Select(c => $"  {c.Name}: {c.ChangedCells} cells"));
+                if (_session.AlNlsAddedThisSession)
+                {
+                    changes += "\n  2-step / no-lift shift code added";
+                }
                 MessageBox.Show(this,
                     $"Saved {result.Path}\n\nChecksums corrected and verified by ME7Sum.\n\nChanged maps:\n{changes}\n\nNext: open NefMoto, read and keep a backup of your ECU first, then write this file.",
                     "Tuned file saved", MessageBoxButton.OK, MessageBoxImage.Information);

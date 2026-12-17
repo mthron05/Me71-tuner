@@ -90,6 +90,9 @@ public static class SafetyChecker
             findings.Add(new(Severity.Warning, "TVUB", "KRKTE changed but injector dead times (TVUB) are still stock. New injectors usually need both."));
         }
 
+        CheckThrottleModel(session, findings);
+        CheckLaunchAndShift(session, findings);
+
         return findings;
     }
 
@@ -113,6 +116,64 @@ public static class SafetyChecker
         CompareToStock(session, "KFLDHBN", findings, (stock, now) => now > stock && now > limitRatio,
             (count, worst) => $"{count} cells were raised to pressure ratios the stock MAP sensor setup can't read (above {limitRatio:0.##}, about {limits.StockMapSensorLimitHpa:0} hPa at sea level; highest {worst:0.##}). Boost control is blind above that.",
             (stock, now) => now);
+    }
+
+    private static void CheckThrottleModel(TuneSession session, List<SafetyFinding> findings)
+    {
+        if (!ThrottleRescaler.Maps.All(m => session.Get(m).IsAvailable))
+        {
+            return;
+        }
+        var flow = session.ReadWorking("KFMSNWDK");
+        for (var n = 0; n < flow.GetLength(1); n++)
+        {
+            if (!ThrottleRescaler.IsNonDecreasing(ThrottleRescaler.Column(flow, n)))
+            {
+                findings.Add(new(Severity.Error, "KFMSNWDK", "Throttle airflow must rise as the throttle opens, in every rpm column."));
+                return;
+            }
+        }
+        if (session.ChangedCellCount("KFMSNWDK") == 0 && session.ChangedCellCount("KFWDKMSN") == 0)
+        {
+            return;
+        }
+        if (ThrottleRescaler.WorstInverseMismatch(session) is { } worst && worst > 2.0)
+        {
+            findings.Add(new(Severity.Warning, "KFWDKMSN",
+                $"KFWDKMSN no longer matches KFMSNWDK (off by up to {worst:0.#}% throttle). Use the throttle resize tool so the two stay inverses."));
+        }
+    }
+
+    private static void CheckLaunchAndShift(TuneSession session, List<SafetyFinding> findings)
+    {
+        if (!session.AlNlsInstalled)
+        {
+            return;
+        }
+        var changed = EssentialMaps.All.Where(m => m.RequiresAlNlsPatch && session.Get(m.Name).IsAvailable)
+            .Any(m => session.ChangedCellCount(m.Name) > 0);
+        if (session.AlNlsAddedThisSession)
+        {
+            findings.Add(new(Severity.Warning, "Launch",
+                "This file adds community launch control / no-lift shift code that hasn't been tested on a running car by this app. Have boot-mode recovery ready before flashing. The guide says it needs the later-style coil driver, or it can burn coil packs or blow a fuse."));
+        }
+        if (changed || session.AlNlsAddedThisSession)
+        {
+            findings.Add(new(Severity.Warning, "Launch", "2-step and no-lift shift cut spark under load. They can burn early-style coil packs and are hard on cats, turbos and the drivetrain."));
+        }
+        if (session.TryGetTable("LaunchRPM", out _) && session.TryGetTable("NMAX", out _))
+        {
+            var launch = session.ReadWorking("LaunchRPM")[0, 0];
+            var nmax = session.ReadWorking("NMAX")[0, 0];
+            if (launch >= nmax)
+            {
+                findings.Add(new(Severity.Error, "LaunchRPM", $"Launch rpm ({launch:0}) must be below the rev limit ({nmax:0})."));
+            }
+            else if (launch > 5000 && session.ChangedCellCount("LaunchRPM") > 0)
+            {
+                findings.Add(new(Severity.Warning, "LaunchRPM", $"Launch rpm of {launch:0} is high. More rpm on the 2-step means more heat and stress on launch."));
+            }
+        }
     }
 
     private static void CheckRevLimits(TuneSession session, SafetyLimits limits, List<SafetyFinding> findings)
