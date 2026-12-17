@@ -43,7 +43,26 @@ public sealed class LogFile
     public IReadOnlyList<double[]> Samples { get; }
 
     /// <summary>Column index for a variable name or alias (case-insensitive), or -1.</summary>
-    public int IndexOf(string name) => _columnIndex.TryGetValue(name, out var i) ? i : -1;
+    public int IndexOf(string name)
+    {
+        if (_columnIndex.TryGetValue(name, out var i))
+        {
+            return i;
+        }
+        // "Wastegate duty cycle", "WastegateDutyCycle" and "wastegate_duty_cycle" are the same column.
+        var wanted = Normalize(name);
+        foreach (var (key, index) in _columnIndex)
+        {
+            if (Normalize(key) == wanted)
+            {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private static string Normalize(string name) =>
+        new(name.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
     /// <summary>The first of <paramref name="names"/> present in the log, or -1.</summary>
     public int IndexOfAny(params string[] names)

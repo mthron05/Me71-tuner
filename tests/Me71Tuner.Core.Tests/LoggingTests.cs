@@ -39,6 +39,14 @@ public class LogFileTests
     }
 
     [Fact]
+    public void MatchesColumnNamesIgnoringSpacesAndCase()
+    {
+        var log = LogFile.Parse(["Time, Engine speed, Wastegate duty cycle", "0, 3000, 55.5"]);
+        Assert.Equal(2, log.IndexOfAny("ldtvm", "WastegateDutyCycle"));
+        Assert.Equal(1, log.IndexOf("EngineSpeed"));
+    }
+
+    [Fact]
     public void RejectsFilesWithoutNumbers() =>
         Assert.Throws<InvalidDataException>(() => LogFile.Parse(["hello", "world"]));
 
