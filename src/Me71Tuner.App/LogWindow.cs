@@ -59,6 +59,12 @@ public sealed class LogWindow : Window
     private readonly DataGrid _bands = ReadOnlyGrid();
     private readonly DataGrid _holding = ReadOnlyGrid();
     private BoostReport? _boost;
+    private readonly Button _loggerButton;
+    private readonly TextBlock _live = new() { FontFamily = new System.Windows.Media.FontFamily("Consolas"), Margin = new Thickness(0, 0, 0, 6), TextWrapping = TextWrapping.Wrap };
+    private Process? _logger;
+    private string? _liveLogPath;
+    private readonly System.Windows.Threading.DispatcherTimer _liveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private string _loggerOutput = "";
 
     public LogWindow(TuneSession session, AppSettings settings, Action afterApply)
     {
@@ -75,7 +81,8 @@ public sealed class LogWindow : Window
         var tools = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         tools.Children.Add(MakeButton("Prepare logger config...", PrepareConfig_Click,
             "Turn on the variables the analysis needs in an ME7Info template (.cfg)"));
-        tools.Children.Add(MakeButton("Start ME7Logger...", StartLogger_Click, "Run ME7Logger in a console window; press Ctrl+C there to stop"));
+        _loggerButton = MakeButton("Start logging", StartLogger_Click, "Run ME7Logger inside the app; the log loads here when you stop");
+        tools.Children.Add(_loggerButton);
         tools.Children.Add(MakeButton("Set ME7Logger location...", SetLogger_Click, null));
         tools.Children.Add(new Separator { Width = 12, Visibility = Visibility.Hidden });
         tools.Children.Add(MakeButton("Add logs...", AddLogs_Click, "Load one or more ME7Logger CSV files"));
@@ -96,6 +103,8 @@ public sealed class LogWindow : Window
         DockPanel.SetDock(options, Dock.Top);
         root.Children.Add(options);
 
+        DockPanel.SetDock(_live, Dock.Top);
+        root.Children.Add(_live);
         DockPanel.SetDock(_logList, Dock.Top);
         root.Children.Add(_logList);
         var findingsHeader = new TextBlock { Text = "What the logs show", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) };
@@ -168,6 +177,17 @@ public sealed class LogWindow : Window
         root.Children.Add(tabs);
 
         Content = root;
+        _liveTimer.Tick += (_, _) => UpdateLive();
+        Closing += (_, e) =>
+        {
+            if (_logger is { HasExited: false }
+                && MessageBox.Show(this, "Logging is running. Stop it and close?", "Logs", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+            StopLogger(loadLog: false);
+        };
         RefreshLogs();
     }
 
@@ -446,6 +466,11 @@ public sealed class LogWindow : Window
 
     private void StartLogger_Click(object sender, RoutedEventArgs e)
     {
+        if (_logger is { HasExited: false })
+        {
+            StopLogger(loadLog: true);
+            return;
+        }
         if (string.IsNullOrEmpty(_settings.Me7LoggerPath) || !File.Exists(_settings.Me7LoggerPath))
         {
             SetLogger_Click(sender, e);
@@ -473,14 +498,184 @@ public sealed class LogWindow : Window
         _settings.LoggerPortArgs = args.Value;
         _settings.Save();
 
+        // Logs go next to the stock file, written as they arrive (-r) so they can be shown live and survive a stop.
+        var folder = Path.Combine(Path.GetDirectoryName(_session.StockPath)!, "Me71Tuner logs");
+        Directory.CreateDirectory(folder);
+        _liveLogPath = Path.Combine(folder, $"log-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
         var exe = _settings.Me7LoggerPath;
-        var start = new ProcessStartInfo("cmd.exe", $"/k \"\"{exe}\" {args.Value} \"{config}\"\"")
+        var start = new ProcessStartInfo(exe)
         {
-            UseShellExecute = true,
+            Arguments = $"{args.Value} -r -o \"{_liveLogPath}\" \"{config}\"",
             WorkingDirectory = Path.GetDirectoryName(exe)!,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
         };
-        Process.Start(start);
-        _status.Text = "ME7Logger is running in its own window. Ignition on, engine off to connect; press Ctrl+C there to stop. Then add the new CSV from its logs folder.";
+        _loggerOutput = "";
+        try
+        {
+            _logger = Process.Start(start) ?? throw new InvalidOperationException("ME7Logger didn't start.");
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this, ex.Message, "Can't start ME7Logger", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        _logger.OutputDataReceived += (_, d) => AppendOutput(d.Data);
+        _logger.ErrorDataReceived += (_, d) => AppendOutput(d.Data);
+        _logger.BeginOutputReadLine();
+        _logger.BeginErrorReadLine();
+        _logger.EnableRaisingEvents = true;
+        _logger.Exited += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_logger is not null)
+            {
+                StopLogger(loadLog: true);
+            }
+        });
+        _loggerButton.Content = "Stop logging";
+        _liveTimer.Start();
+        _status.Text = "ME7Logger is connecting. Ignition on (engine off) to connect, then start the car and drive. Press Stop logging when done.";
+    }
+
+    private void AppendOutput(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+        {
+            return;
+        }
+        lock (_live)
+        {
+            _loggerOutput = (_loggerOutput + "\n" + line).Length > 2000 ? line : _loggerOutput + "\n" + line;
+        }
+    }
+
+    private void StopLogger(bool loadLog)
+    {
+        _liveTimer.Stop();
+        var process = _logger;
+        _logger = null;
+        _loggerButton.Content = "Start logging";
+        if (process is { HasExited: false })
+        {
+            try
+            {
+                // ME7Logger stops on Ctrl+C in a console; with no console, ending it is the way out. -r means every
+                // sample is already on disk.
+                process.Kill();
+                process.WaitForExit(3000);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+        process?.Dispose();
+        UpdateLive();
+        if (!loadLog || _liveLogPath is null || !File.Exists(_liveLogPath))
+        {
+            if (loadLog)
+            {
+                _status.Text = "ME7Logger stopped without writing a log. Its messages are shown above.";
+            }
+            return;
+        }
+        try
+        {
+            var log = LogFile.Parse(ReadShared(_liveLogPath), Path.GetFileName(_liveLogPath));
+            _logs.Add(log);
+            RefreshLogs();
+            Analyze();
+            _status.Text = $"Logging stopped. {log.Samples.Count:N0} samples loaded from {_liveLogPath}.";
+        }
+        catch (InvalidDataException ex)
+        {
+            _status.Text = "Logging stopped, but the log couldn't be read: " + ex.Message;
+        }
+    }
+
+    /// <summary>Shows the newest sample of the most useful columns while logging.</summary>
+    private void UpdateLive()
+    {
+        string output;
+        lock (_live)
+        {
+            output = _loggerOutput;
+        }
+        var lastLines = string.Join(" ", output.Split('\n').Where(l => l.Length > 0).TakeLast(2));
+        if (_liveLogPath is null || !File.Exists(_liveLogPath))
+        {
+            _live.Text = _logger is null ? "" : "ME7Logger: " + lastLines;
+            return;
+        }
+        try
+        {
+            var lines = ReadHeadAndTail(_liveLogPath);
+            var log = LogFile.Parse(lines);
+            if (log.Samples.Count == 0)
+            {
+                _live.Text = "ME7Logger: " + lastLines;
+                return;
+            }
+            var last = log.Samples[^1];
+            string Show(string label, string format, params string[] names)
+            {
+                var c = log.IndexOfAny(names);
+                return c >= 0 && !double.IsNaN(last[c]) ? $"{label} {last[c].ToString(format, CultureInfo.CurrentCulture)}   " : "";
+            }
+            var knock = log.IndexesStartingWith("wkr_x").Select(c => Math.Abs(last[c])).Where(v => !double.IsNaN(v)).DefaultIfEmpty(double.NaN).Max();
+            _live.Text = (_logger is null ? "Last sample: " : $"Logging ({log.Samples.Count:N0} samples): ")
+                + Show("rpm", "0", "nmot_w", "nmot", "EngineSpeed")
+                + Show("load %", "0", "rl_w", "EngineLoad")
+                + Show("boost hPa", "0", "pvdks_w", "BoostPressureActual")
+                + Show("req", "0", "pssol_w", "BoostPressureDesired")
+                + Show("N75 %", "0", "ldtvm", "WastegateDutyCycle")
+                + (double.IsNaN(knock) ? "" : $"knock {knock:0.0}°   ")
+                + Show("lambda", "0.00", "lamsoni_w", "LambdaActual")
+                + Show("IAT °C", "0", "tans", "IntakeAirTemperature");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException)
+        {
+            _live.Text = "ME7Logger: " + lastLines;
+        }
+    }
+
+    /// <summary>The header lines and the last few lines of a growing log, so the live view stays quick.</summary>
+    private static List<string> ReadHeadAndTail(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (stream.Length < 256 * 1024)
+        {
+            stream.Close();
+            return ReadShared(path);
+        }
+        var head = new List<string>();
+        using (var reader = new StreamReader(stream, leaveOpen: true))
+        {
+            for (var i = 0; i < 40 && reader.ReadLine() is { } line; i++)
+            {
+                head.Add(line);
+            }
+        }
+        stream.Seek(-8192, SeekOrigin.End);
+        using var tailReader = new StreamReader(stream);
+        var tail = tailReader.ReadToEnd().Split('\n').Select(l => l.TrimEnd('\r')).ToList();
+        // Drop the first (likely partial) line and the last line if it isn't finished yet.
+        return head.Concat(tail.Skip(1).Take(Math.Max(0, tail.Count - 2))).ToList();
+    }
+
+    /// <summary>Reads a file ME7Logger may still be writing.</summary>
+    private static List<string> ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream);
+        var lines = new List<string>();
+        while (reader.ReadLine() is { } line)
+        {
+            lines.Add(line);
+        }
+        return lines;
     }
 
     private static bool TryRead(TextBox box, out double value) =>
