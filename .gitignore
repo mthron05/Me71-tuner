@@ -1,0 +1,11 @@
+bin/
+obj/
+publish/
+*.user
+.vs/
+TestResults/
+
+# ECU images and definitions are never committed: they're Bosch/VAG software and stay on your PC.
+*.bin
+*.xdf
+*.kp
