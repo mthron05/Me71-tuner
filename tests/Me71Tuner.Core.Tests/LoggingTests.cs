@@ -235,3 +235,37 @@ public class LogFilePathTests
         }
     }
 }
+
+public class PidHelperTests
+{
+    [Fact]
+    public void InterpolatesRpmPointsAcrossTheAxis()
+    {
+        var anchors = PidHelper.ParseAnchors("2000=20, 4000=10");
+        var grid = new double[3, 2];
+        PidHelper.FillAlongRpm(grid, [1000, 3000, 5000], rpmOnRows: true, anchors);
+        Assert.Equal([20, 20, 15, 15, 10, 10], grid.Cast<double>());
+
+        var oneRow = new double[1, 3];
+        PidHelper.FillAlongRpm(oneRow, [1000, 3000, 5000], rpmOnRows: false, anchors);
+        Assert.Equal([20, 15, 10], oneRow.Cast<double>());
+
+        var onlyFirstColumn = new double[3, 2];
+        PidHelper.FillAlongRpm(onlyFirstColumn, [1000, 3000, 5000], true, anchors, otherIndex: 0);
+        Assert.Equal([20, 0, 15, 0, 10, 0], onlyFirstColumn.Cast<double>());
+
+        Assert.Throws<FormatException>(() => PidHelper.ParseAnchors("3000:20"));
+    }
+
+    [Fact]
+    public void FillsKfldimxCellsFromLoggedDutyPlusMargin()
+    {
+        var grid = new double[2, 2];
+        DutyCell[] logged = [new(3000, 500, 60, 10), new(5000, 800, 70, 10)];
+        var filled = PidHelper.FillFromHoldingDuty(grid, [3000, 6000], [500, 1000], rpmOnRows: true, logged, marginPercent: 5);
+        Assert.True(filled[0, 0]);
+        Assert.Equal(65, grid[0, 0], 6);
+        Assert.False(filled[1, 1]); // 6000 rpm / 1000 hPa has no logged point within one step
+        Assert.False(filled[0, 1]);
+    }
+}

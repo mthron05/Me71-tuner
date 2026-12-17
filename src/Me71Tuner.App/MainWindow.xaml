@@ -16,6 +16,8 @@
                         ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
                 <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False"
                         ToolTip="Add the community launch control and no-lift shift code to this file" />
+                <Button x:Name="PidButton" Content="PID helper..." Click="Pid_Click" IsEnabled="False"
+                        ToolTip="Scratch copy of a boost map you can fill from rpm points, then write to the map" />
                 <Button x:Name="LogsButton" Content="Logs and suggestions..." Click="Logs_Click" IsEnabled="False"
                         ToolTip="Start ME7Logger, load logs, and review edits worked out from them" />
                 <Separator />

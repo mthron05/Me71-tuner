@@ -87,6 +87,10 @@ public sealed class LogWindow : Window
         tools.Children.Add(new Separator { Width = 12, Visibility = Visibility.Hidden });
         tools.Children.Add(MakeButton("Add logs...", AddLogs_Click, "Load one or more ME7Logger CSV files"));
         tools.Children.Add(MakeButton("Clear logs", (_, _) => { _logs.Clear(); RefreshLogs(); }, null));
+        tools.Children.Add(MakeButton("PID helper...", (_, _) =>
+        {
+            new PidHelperWindow(_session, _boost, _afterApply) { Owner = this }.ShowDialog();
+        }, "Scratch copy of a boost map: fill it from rpm points or the duty these logs show, then write it"));
         tools.Children.Add(MakeButton("Open in ECUxPlot", OpenEcuxPlot_Click, "Open the selected log (or all loaded logs) in ECUxPlot"));
         DockPanel.SetDock(tools, Dock.Top);
         root.Children.Add(tools);
