@@ -323,10 +323,11 @@ public sealed class LogWindow : Window
             new("Requested boost", System.Windows.Media.Colors.Gray, Values("pssol_w", "pssol", "BoostPressureDesired"), false),
             new("Actual boost", System.Windows.Media.Colors.Black, Values("pvdks_w", "pvdks", "BoostPressureActual"), false),
             new("N75 duty", System.Windows.Media.Colors.OrangeRed, Values("ldtvm", "ldtvm_w", "WastegateDutyCycle"), true),
-            new("P", System.Windows.Media.Colors.SteelBlue, Values("ldptv", "ldptv_w"), true),
-            new("I", System.Windows.Media.Colors.SeaGreen, Values("lditv_w", "lditv"), true),
-            new("D", System.Windows.Media.Colors.MediumPurple, Values("ldrdtv", "ldrdtv_w"), true),
-            new("I limit", System.Windows.Media.Colors.Goldenrod, Values("ldimxr", "ldimxr_w", "ldimx"), true),
+            new("Duty before KFLDRL", System.Windows.Media.Colors.LightSalmon, Values("ldtvr_w", "WastegateDutyCycleBeforeLin"), true),
+            new("P", System.Windows.Media.Colors.SteelBlue, Values("ldptv", "ldptv_w", "BoostPID-P-Result"), true),
+            new("I", System.Windows.Media.Colors.SeaGreen, Values("lditv_w", "lditv", "BoostPID-I-Result"), true),
+            new("D", System.Windows.Media.Colors.MediumPurple, Values("ldrdtv", "ldrdtv_w", "BoostPID-D-Result"), true),
+            new("I limit", System.Windows.Media.Colors.Goldenrod, Values("ldimx_w", "ldimx", "BoostPID-I-Max", "ldimxr"), true),
         };
         _chart.Show(time, series.Where(s => s.Values.Any(v => !double.IsNaN(v))).ToList(), "hPa", "%");
     }

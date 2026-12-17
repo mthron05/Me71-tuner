@@ -137,7 +137,7 @@ public class BoostAnalyzerTests
     [Fact]
     public void FindsPullsOvershootOscillationAndMaxedDuty()
     {
-        var lines = new List<string> { "TimeStamp, nmot_w, wped_w, pvdks_w, pssol_w, pus_w, ldtvm, ldptv, lditv_w, ldrdtv, ldimxr" };
+        var lines = new List<string> { "TimeStamp, nmot_w, wped_w, pvdks_w, pssol_w, pus_w, ldtvm, ldptv, lditv_w, ldrdtv, ldimx_w" };
         // Idle, then a 3 second pull: spools at sample 10, overshoots 180 hPa, swings around, duty pinned at 98%.
         for (var i = 0; i < 5; i++)
         {
@@ -169,12 +169,24 @@ public class BoostAnalyzerTests
     }
 
     [Fact]
+    public void ReadsMe7InfoAliasesForPidTerms()
+    {
+        var log = LogFile.Parse(["Time, EngineSpeed, AccelPedalPosition, BoostPressureActual, BoostPressureDesired, WastegateDutyCycle, BoostPID-I-Result, BoostPID-I-Max",
+            "0, 3000, 100, 2000, 2000, 60, 40, 40", "1.5, 4000, 100, 2000, 2000, 62, 40, 40"]);
+        var report = BoostAnalyzer.Analyze([log]);
+        var pull = Assert.Single(report.Pulls);
+        Assert.Equal(62, pull.MaxDutyPercent);
+        Assert.Equal(1.0, pull.ITermAtLimitShare);
+    }
+
+    [Fact]
     public void ReportsMissingPidVariables()
     {
         var log = LogFile.Parse(["TimeStamp, nmot_w, wped_w, pvdks_w, pssol_w", "0, 3000, 100, 2000, 2000", "1.5, 4000, 100, 2000, 2000"]);
         var report = BoostAnalyzer.Analyze([log]);
         Assert.Single(report.Pulls);
         Assert.Contains("ldtvm", report.MissingVariables);
+        Assert.Contains("ldimx_w", report.MissingVariables);
         Assert.True(double.IsNaN(report.Pulls[0].MaxDutyPercent));
     }
 }

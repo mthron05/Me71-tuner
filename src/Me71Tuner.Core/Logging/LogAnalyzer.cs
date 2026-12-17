@@ -414,7 +414,7 @@ public static class LogAnalyzer
         {
             return;
         }
-        var pidMissing = boost.MissingVariables.Intersect(["ldtvm", "ldptv", "lditv_w", "ldrdtv", "ldimxr"]).ToList();
+        var pidMissing = boost.MissingVariables.Intersect(["ldtvm", "ldptv", "lditv_w", "ldrdtv", "ldimx_w"]).ToList();
         if (pidMissing.Count > 0)
         {
             findings.Add(new(LogSeverity.Info, "Boost PID", $"Not logged: {string.Join(", ", pidMissing)}. Log them to see N75 duty and the P, I and D terms."));

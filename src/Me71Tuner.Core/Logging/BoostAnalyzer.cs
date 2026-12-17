@@ -54,14 +54,19 @@ public static class BoostAnalyzer
     internal static readonly string[] BoostRequested = ["pssol_w", "pssol", "BoostPressureDesired", "BoostPressureSpecified"];
     internal static readonly string[] Ambient = ["pus_w", "pus", "BaroPressure", "AmbientPressure"];
     internal static readonly string[] Duty = ["ldtvm", "ldtvm_w", "WastegateDutyCycle", "BoostDutyCycle"];
-    internal static readonly string[] PTerm = ["ldptv", "ldptv_w", "BoostPIDPTerm"];
-    internal static readonly string[] ITerm = ["lditv_w", "lditv", "BoostPIDITerm"];
-    internal static readonly string[] DTerm = ["ldrdtv", "ldrdtv_w", "BoostPIDDTerm"];
-    internal static readonly string[] ILimit = ["ldimxr", "ldimxr_w", "ldimx", "BoostPIDILimit"];
+    internal static readonly string[] DutyBeforeLin = ["ldtvr_w", "WastegateDutyCycleBeforeLin"];
+    internal static readonly string[] DutyAfterLin = ["ldtv", "WastegateDutyCycleAfterLin"];
+    internal static readonly string[] PTerm = ["ldptv", "ldptv_w", "BoostPID-P-Result"];
+    internal static readonly string[] ITerm = ["lditv_w", "lditv", "BoostPID-I-Result"];
+    internal static readonly string[] DTerm = ["ldrdtv", "ldrdtv_w", "BoostPID-D-Result"];
+    internal static readonly string[] ILimit = ["ldimx_w", "ldimx", "BoostPID-I-Max", "ldimxr", "ldimxr_w"];
 
-    /// <summary>Variables this analysis reads, for the logger config.</summary>
+    /// <summary>
+    /// Variables this analysis reads, for the logger config. Names and aliases as ME7Info writes them for the
+    /// 2.7T (e.g. "lditv_w {BoostPID-I-Result}", "ldimx_w {BoostPID-I-Max}", "ldtvm {WastegateDutyCycle}").
+    /// </summary>
     public static IReadOnlyList<string> WantedVariables { get; } =
-        ["ldtvm", "ldptv", "lditv_w", "ldrdtv", "ldimxr", "lde", "pus_w", "pssol_w", "pvdks_w", "wdkba"];
+        ["ldtvm", "ldtvr_w", "ldtv", "ldptv", "lditv_w", "ldrdtv", "ldimx_w", "lde", "pus_w", "pssol_w", "pvdks_w", "wdkba"];
 
     public static BoostReport Analyze(IEnumerable<LogFile> logs, double wotPedal = 90, double dutyMaxedAt = 95, double onTargetHpa = 50)
     {
