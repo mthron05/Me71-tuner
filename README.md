@@ -37,6 +37,14 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
      [S4wiki guide](https://files.s4wiki.com/docs/ME7.x_LC_NLS_rev003.pdf), only on a file whose ignition routine
      matches the guide byte for byte, then unlocks its settings. The guide says it needs the later-style coil
      driver. It has not been tested on a running car by this project; have boot-mode recovery ready.
+   - *MAP sensor* dropdown (stock 2.5 bar, 3 bar, 4 bar): 3 and 4 bar add the "5120" patch from the S4wiki
+     definition (9 code constants, plus every pressure value it lists halved or doubled so it keeps its real
+     value). Entries the definition marks unchanged or unsure are left alone and listed for you to review. You
+     enter your sensor's DSLGRAD and DSLOFS; saving is blocked until you do. Picking stock again takes it out.
+   - *Load axis* dropdown: "16-bit" adds the definition's 16-bit KFZW/KFZW2 load axis patch so ignition maps can
+     go above 191% load. The new axis starts as a copy of stock and shows up as "KFZW load axis" under Timing.
+   - Both patches are only installed when the code bytes match stock 0002 exactly, are saved in profiles, and
+     haven't been tested on a running car by this project.
 7. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
 
 ## Setup

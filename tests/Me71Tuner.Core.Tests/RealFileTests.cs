@@ -204,4 +204,135 @@ public class RealFileTests(ITestOutputHelper output)
         LinkedMaps.Apply(session, "KFZW", [(3, 3, 1.5)], mirrorCamStates: true);
         Assert.Equal(zw2 + 1.5, session.ReadWorking("KFZW2")[3, 3], 3);
     }
+    private static int ChangedBytes(TuneSession session)
+    {
+        var count = 0;
+        for (var i = 0; i < session.Stock.Length; i++)
+        {
+            if (session.Stock.Bytes[i] != session.Working.Bytes[i])
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    [Fact]
+    public void LoadAxisPatchKeepsTimingAndAllowsLoadAbove191()
+    {
+        if (Paths() is not { } paths)
+        {
+            return;
+        }
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        var kfzw8 = session.ReadWorking("KFZW");
+        var axis8 = session.XAxis("KFZW");
+        Assert.False(session.Get(LoadAxisPatch.AxisMapName).IsAvailable);
+
+        Assert.Null(session.LoadAxisInstallProblem);
+        session.InstallLoadAxis();
+        Assert.True(session.LoadAxisAddedThisSession);
+        Assert.Equal(31, ChangedBytes(session)); // 12 patch bytes (7 differ from stock) and the 26-byte axis
+        Assert.False(session.HasChangesOutsideEssentialMaps());
+        Assert.Empty(session.Changes());
+
+        // KFZW now reads its load from the 16-bit axis, which starts as a copy of the stock one.
+        var axis16 = session.XAxis("KFZW");
+        Assert.Equal(axis8.Count, axis16.Count);
+        for (var i = 0; i < axis8.Count; i++)
+        {
+            Assert.InRange(axis16[i] - axis8[i], -0.03, 0.01);
+        }
+        Assert.Equal(kfzw8, session.ReadWorking("KFZW"));
+        Assert.All(session.XAxis("KFZW").Zip(session.XAxis("KFZW2")), p => Assert.InRange(p.First - p.Second, -0.01, 0.01));
+        var axisMap = session.ReadWorking(LoadAxisPatch.AxisMapName);
+        Assert.InRange(axisMap.Cast<double>().Max(), 191.1, 191.3);
+        output.WriteLine("16-bit axis: " + string.Join(", ", axisMap.Cast<double>().Select(v => v.ToString("0.##"))));
+
+        // Push the last point to 250% and request 230% load: no 191% warning, and the edit shows as a change.
+        session.SetValue(LoadAxisPatch.AxisMapName, 0, 11, 250);
+        Assert.InRange(session.XAxis("KFZW")[11], 249.9, 250.1);
+        var ldrxn = session.ReadWorking("LDRXN");
+        session.SetValue("LDRXN", 0, ldrxn.GetLength(1) - 1, 230);
+        var findings = SafetyChecker.Check(session);
+        Assert.DoesNotContain(findings, f => f.Map == "LDRXN");
+        Assert.DoesNotContain(findings, f => f.Severity == Severity.Error);
+        Assert.False(session.HasChangesOutsideEssentialMaps());
+
+        session.SetValue(LoadAxisPatch.AxisMapName, 0, 10, 260);
+        Assert.Contains(SafetyChecker.Check(session), f => f.Map == LoadAxisPatch.AxisMapName && f.Severity == Severity.Error);
+
+        session.RevertToStock("LDRXN");
+        session.RemoveLoadAxis();
+        Assert.True(session.Stock.Bytes.SequenceEqual(session.Working.Bytes));
+    }
+
+    [Fact]
+    public void Pressure5120KeepsRealValuesAndNeedsSensorValues()
+    {
+        if (Paths() is not { } paths)
+        {
+            return;
+        }
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        var before = new[] { "DSLGRAD", "DSLOFS", "KFDLULS", "KFLDIMX", "KFLDHBN", "LDRXN" }
+            .ToDictionary(n => n, n => (Values: session.ReadWorking(n), X: session.XAxis(n)));
+
+        Assert.Null(session.Pressure5120InstallProblem);
+        session.SetMapSensor(MapSensor.ThreeBar);
+        Assert.True(session.Pressure5120AddedThisSession);
+        Assert.False(session.HasChangesOutsideEssentialMaps());
+        Assert.Empty(session.Changes());
+        output.WriteLine($"{ChangedBytes(session)} bytes changed by the 5120 patch");
+
+        // Every essential map still reads the same real values (within one stored step).
+        foreach (var (name, old) in before)
+        {
+            var now = session.ReadWorking(name);
+            var table = session.Get(name).Table!;
+            var step = Math.Abs(table.Math.Evaluate(2) - table.Math.Evaluate(1));
+            for (var r = 0; r < now.GetLength(0); r++)
+            {
+                for (var c = 0; c < now.GetLength(1); c++)
+                {
+                    Assert.InRange(now[r, c] - old.Values[r, c], -step, step);
+                }
+            }
+            var x = session.XAxis(name);
+            for (var i = 0; i < x.Count; i++)
+            {
+                Assert.InRange(x[i] - old.X[i], -Math.Abs(old.X[i]) * 0.01 - 0.1, Math.Abs(old.X[i]) * 0.01 + 0.1);
+            }
+        }
+
+        // The stock sensor's slope and offset are still in place, so saving is blocked until you enter yours.
+        Assert.Contains(SafetyChecker.Check(session), f => f.Map == "DSLGRAD" && f.Severity == Severity.Error);
+        session.SetValue("DSLGRAD", 0, 0, 1000);
+        session.SetValue("DSLOFS", 0, 0, 100);
+        Assert.InRange(session.ReadWorking("DSLGRAD")[0, 0], 999.9, 1000.1);
+        var findings = SafetyChecker.Check(session);
+        Assert.DoesNotContain(findings, f => f.Severity == Severity.Error);
+        Assert.Contains(findings, f => f.Map == "5120");
+
+        // Boost past 2560 hPa no longer trips the sensor-range warning.
+        var hbn = session.ReadWorking("KFLDHBN");
+        session.SetValue("KFLDHBN", 0, 0, 3.0 > hbn[0, 0] ? 3.0 : hbn[0, 0]);
+        Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Map == "KFLDHBN");
+
+        // Profiles carry the sensor choice.
+        var profile = TuneProfile.Capture(session, "3 bar");
+        Assert.Equal(MapSensor.ThreeBar, profile.MapSensor);
+        var other = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        profile.ApplyTo(other);
+        Assert.True(other.Working.Bytes.SequenceEqual(session.Working.Bytes));
+
+        // Back to the stock sensor: unedited values go back to stock bytes, edited ones keep their real value.
+        session.RevertToStock("KFLDHBN");
+        session.RevertToStock("DSLOFS");
+        session.SetMapSensor(MapSensor.Stock);
+        Assert.False(session.Pressure5120Installed);
+        Assert.InRange(session.ReadWorking("DSLGRAD")[0, 0], 999.9, 1000.1);
+        session.RevertToStock("DSLGRAD");
+        Assert.True(session.Stock.Bytes.SequenceEqual(session.Working.Bytes));
+    }
 }

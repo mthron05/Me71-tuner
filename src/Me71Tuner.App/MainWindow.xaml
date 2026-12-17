@@ -15,6 +15,21 @@
                         ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
                 <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False"
                         ToolTip="Add the community launch control and no-lift shift code to this file" />
+                <Separator />
+                <TextBlock Text="MAP sensor:" VerticalAlignment="Center" Margin="4,0,4,0" />
+                <ComboBox x:Name="SensorCombo" Width="120" IsEnabled="False" SelectionChanged="Sensor_Changed"
+                          ToolTip="3 and 4 bar sensors need the 5120 patch, which this adds. You enter the sensor's DSLGRAD and DSLOFS yourself.">
+                    <ComboBoxItem Content="Stock (2.5 bar)" />
+                    <ComboBoxItem Content="3 bar" />
+                    <ComboBoxItem Content="4 bar" />
+                </ComboBox>
+                <TextBlock Text="Load axis:" VerticalAlignment="Center" Margin="8,0,4,0" />
+                <ComboBox x:Name="LoadAxisCombo" Width="170" IsEnabled="False" SelectionChanged="LoadAxis_Changed"
+                          ToolTip="The 16-bit ignition load axis lets KFZW/KFZW2 go above 191% load">
+                    <ComboBoxItem Content="8-bit (stock, up to 191%)" />
+                    <ComboBoxItem Content="16-bit (above 191%)" />
+                </ComboBox>
+                <Separator />
                 <Button x:Name="InjectorButton" Content="Injector calculator..." Click="Injector_Click" IsEnabled="False"
                         ToolTip="Work out KRKTE from your injector's flow and fuel pressure" />
                 <Separator />

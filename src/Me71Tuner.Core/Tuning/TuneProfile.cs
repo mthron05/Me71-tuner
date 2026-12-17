@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Me71Tuner.Core.Tuning;
 
@@ -10,7 +11,7 @@ namespace Me71Tuner.Core.Tuning;
 /// </summary>
 public sealed class TuneProfile
 {
-    public int FormatVersion { get; set; } = 1;
+    public int FormatVersion { get; set; } = 2;
 
     public string Name { get; set; } = "";
 
@@ -26,10 +27,16 @@ public sealed class TuneProfile
 
     public bool LaunchPatch { get; set; }
 
+    /// <summary>Whether the 16-bit ignition load axis patch (load above 191%) is part of this tune.</summary>
+    public bool LoadAxisPatch { get; set; }
+
+    /// <summary>The MAP sensor the tune is for. 3 and 4 bar mean the 5120 patch is part of the tune.</summary>
+    public MapSensor MapSensor { get; set; } = MapSensor.Stock;
+
     /// <summary>Changed maps only: name -> rows of raw values.</summary>
     public Dictionary<string, long[][]> Maps { get; set; } = [];
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public static TuneProfile Capture(TuneSession session, string name, string notes = "")
     {
@@ -41,6 +48,8 @@ public sealed class TuneProfile
             Definition = session.Definition.Title,
             StockSha256 = Sha256(session.Stock),
             LaunchPatch = session.AlNlsAddedThisSession,
+            LoadAxisPatch = session.LoadAxisAddedThisSession,
+            MapSensor = session.MapSensor,
         };
         foreach (var (map, _) in session.Changes())
         {
@@ -72,7 +81,8 @@ public sealed class TuneProfile
         foreach (var (name, rows) in Maps)
         {
             var map = session.Get(name);
-            var needsPatch = map.Map.RequiresAlNlsPatch && LaunchPatch;
+            var needsPatch = (map.Map.RequiredPatch == PatchKind.AlNls && LaunchPatch)
+                || (map.Map.RequiredPatch == PatchKind.LoadAxis16Bit && LoadAxisPatch);
             if (!map.IsAvailable && !needsPatch)
             {
                 throw new InvalidOperationException($"{name} can't be loaded: {map.Problem}");
@@ -83,6 +93,19 @@ public sealed class TuneProfile
             }
         }
 
+        if (LaunchPatch && !session.AlNlsInstalled && session.AlNlsInstallProblem is { } launchProblem)
+        {
+            throw new InvalidOperationException("The profile uses 2-step / no-lift shift, but it can't be added to this file: " + launchProblem);
+        }
+        if (LoadAxisPatch && !session.LoadAxisInstalled && session.LoadAxisInstallProblem is { } axisProblem)
+        {
+            throw new InvalidOperationException("The profile uses the 16-bit load axis, but it can't be added to this file: " + axisProblem);
+        }
+        if (MapSensor != MapSensor.Stock && !session.Pressure5120Installed && session.Pressure5120InstallProblem is { } pressureProblem)
+        {
+            throw new InvalidOperationException("The profile is for a 3 or 4 bar MAP sensor, but the 5120 patch can't be added to this file: " + pressureProblem);
+        }
+
         foreach (var map in session.Maps.Where(m => m.IsAvailable))
         {
             session.RevertToStock(map.Map.Name);
@@ -91,17 +114,21 @@ public sealed class TuneProfile
         {
             session.RemoveAlNls();
         }
-        if (LaunchPatch)
+        if (session.LoadAxisAddedThisSession)
         {
-            if (session.AlNlsInstallProblem is { } problem && !session.AlNlsInstalled)
-            {
-                throw new InvalidOperationException("The profile uses 2-step / no-lift shift, but it can't be added to this file: " + problem);
-            }
-            if (!session.AlNlsInstalled)
-            {
-                session.InstallAlNls();
-            }
+            session.RemoveLoadAxis();
         }
+        session.SetMapSensor(MapSensor.Stock);
+
+        if (LaunchPatch && !session.AlNlsInstalled)
+        {
+            session.InstallAlNls();
+        }
+        if (LoadAxisPatch && !session.LoadAxisInstalled)
+        {
+            session.InstallLoadAxis();
+        }
+        session.SetMapSensor(MapSensor);
 
         foreach (var (name, rows) in Maps)
         {
@@ -130,7 +157,7 @@ public sealed class TuneProfile
             {
                 for (var c = 0; c < table.Columns; c++)
                 {
-                    var profileRaw = rows?[r][c] ?? session.Stock.ReadRaw(table.Data, r, c);
+                    var profileRaw = rows?[r][c] ?? session.Baseline.ReadRaw(table.Data, r, c);
                     if (profileRaw != session.Working.ReadRaw(table.Data, r, c))
                     {
                         differences++;

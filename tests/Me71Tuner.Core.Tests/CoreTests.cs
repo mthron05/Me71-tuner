@@ -20,6 +20,14 @@ public class ExpressionTests
 
     [Fact]
     public void RejectsOtherVariables() => Assert.False(Expression.TryParse("X * Y", out _));
+
+    [Fact]
+    public void ScalesTheInputForPatchedValues()
+    {
+        var halved = Expression.Parse("0.039063 * X + -16").WithInputScaled(2);
+        Assert.Equal(0.039063 * 200 - 16, halved.Evaluate(100), 6);
+        Assert.Equal(1000.0 / 50, Expression.Parse("1000 / x").WithInputScaled(0.5).Evaluate(100), 6);
+    }
 }
 
 public class XdfAndRomTests

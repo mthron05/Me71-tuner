@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private string? _selectedMap;
     private string? _lastSavedPath;
     private IReadOnlyList<SafetyFinding> _findings = [];
+    private bool _syncingCombos;
 
     public MainWindow()
     {
@@ -114,6 +115,136 @@ public partial class MainWindow : Window
         LoadProfileButton.IsEnabled = _session is not null;
         CompareProfileButton.IsEnabled = _session is not null;
         LaunchButton.Content = _session?.AlNlsAddedThisSession == true ? "Remove 2-step / no-lift shift" : "Install 2-step / no-lift shift...";
+        SyncPatchCombos();
+    }
+
+    /// <summary>Shows the session's sensor and load-axis state in the dropdowns without triggering their handlers.</summary>
+    private void SyncPatchCombos()
+    {
+        _syncingCombos = true;
+        try
+        {
+            SensorCombo.IsEnabled = _session is not null;
+            LoadAxisCombo.IsEnabled = _session is not null;
+            SensorCombo.SelectedIndex = _session is null ? -1 : (int)_session.MapSensor;
+            LoadAxisCombo.SelectedIndex = _session is null ? -1 : _session.LoadAxisInstalled ? 1 : 0;
+        }
+        finally
+        {
+            _syncingCombos = false;
+        }
+    }
+
+    private void Sensor_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingCombos || _session is null || SensorCombo.SelectedIndex < 0)
+        {
+            return;
+        }
+        var sensor = (MapSensor)SensorCombo.SelectedIndex;
+        if (sensor == _session.MapSensor)
+        {
+            return;
+        }
+        var adding = sensor != MapSensor.Stock && !_session.Pressure5120Installed;
+        if (adding && _session.Pressure5120InstallProblem is { } problem)
+        {
+            MessageBox.Show(this, problem, "Can't add the 5120 patch", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SyncPatchCombos();
+            return;
+        }
+        if (adding)
+        {
+            var confirm = MessageBox.Show(this,
+                "A 3 or 4 bar sensor reads above 2560 hPa, which stock ME7.1 can't store. This adds the \"5120\" patch from your S4wiki definition:\n\n" +
+                "  - 9 code constants change so pressure is stored at half resolution (up to 5120 hPa).\n" +
+                $"  - {Pressure5120Patch.Rules.Count} pressure-based values are halved or doubled so they keep the same real value. Maps you see read the same as before.\n" +
+                $"  - Entries the definition marks unchanged or unsure are left alone: {string.Join(", ", Pressure5120Patch.LeftAlone)}.\n\n" +
+                "You still need to enter your sensor's slope (DSLGRAD) and offset (DSLOFS). Saving is blocked until you do.\n\n" +
+                "This patch hasn't been tested on a running car by this app. Add it?",
+                "Add the 5120 patch", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (confirm != MessageBoxResult.Yes)
+            {
+                SyncPatchCombos();
+                return;
+            }
+        }
+        else if (sensor == MapSensor.Stock && _session.Pressure5120AddedThisSession)
+        {
+            var confirm = MessageBox.Show(this,
+                "Going back to the stock sensor takes the 5120 patch out. Values you edited in the affected maps (like DSLGRAD, DSLOFS, KFDLULS) are converted back so they keep the same real value. Continue?",
+                "Remove the 5120 patch", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (confirm != MessageBoxResult.Yes)
+            {
+                SyncPatchCombos();
+                return;
+            }
+        }
+        try
+        {
+            _session.SetMapSensor(sensor);
+        }
+        catch (InvalidOperationException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Can't change the MAP sensor", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        AfterPatchChange();
+        if (sensor != MapSensor.Stock)
+        {
+            ShowMap("DSLGRAD");
+        }
+    }
+
+    private void LoadAxis_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingCombos || _session is null || LoadAxisCombo.SelectedIndex < 0)
+        {
+            return;
+        }
+        var want16 = LoadAxisCombo.SelectedIndex == 1;
+        if (want16 == _session.LoadAxisInstalled)
+        {
+            return;
+        }
+        if (want16)
+        {
+            if (_session.LoadAxisInstallProblem is { } problem)
+            {
+                MessageBox.Show(this, problem, "Can't add the 16-bit load axis", MessageBoxButton.OK, MessageBoxImage.Warning);
+                SyncPatchCombos();
+                return;
+            }
+            var confirm = MessageBox.Show(this,
+                "Stock KFZW and KFZW2 read load on an 8-bit axis that stops at 191%. This adds the 16-bit load axis patch from your S4wiki definition " +
+                "(two instructions at 0x5F49 and a new axis at 0x10030).\n\n" +
+                "The new axis starts as a copy of the stock one, so timing doesn't change until you edit \"" + LoadAxisPatch.AxisMapName + "\" under Timing.\n\n" +
+                "This patch hasn't been tested on a running car by this app. Add it?",
+                "Add the 16-bit load axis", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (confirm != MessageBoxResult.Yes)
+            {
+                SyncPatchCombos();
+                return;
+            }
+            _session.InstallLoadAxis();
+            AfterPatchChange();
+            ShowMap(LoadAxisPatch.AxisMapName);
+            return;
+        }
+        if (!_session.LoadAxisAddedThisSession)
+        {
+            MessageBox.Show(this, "The stock file already has the 16-bit load axis, so it can't be taken out here.", "Load axis", MessageBoxButton.OK, MessageBoxImage.Information);
+            SyncPatchCombos();
+            return;
+        }
+        if (MessageBox.Show(this, "Go back to the stock 8-bit axis? Edits to the 16-bit axis are lost; KFZW and KFZW2 values are kept.", "Load axis",
+                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            SyncPatchCombos();
+            return;
+        }
+        _session.RemoveLoadAxis();
+        AfterPatchChange();
+        ShowMap("KFZW");
     }
 
     private void Throttle_Click(object sender, RoutedEventArgs e)
@@ -225,7 +356,7 @@ public partial class MainWindow : Window
         var name = Path.GetFileName(dialog.FileName).Replace(".me71profile.json", "", StringComparison.OrdinalIgnoreCase);
         var profile = TuneProfile.Capture(_session, name);
         profile.Save(dialog.FileName);
-        MessageBox.Show(this, $"Saved profile \"{name}\" with {profile.Maps.Count} changed maps{(profile.LaunchPatch ? " and the 2-step / no-lift shift patch" : "")}.",
+        MessageBox.Show(this, $"Saved profile \"{name}\" with {profile.Maps.Count} changed maps{(profile.LaunchPatch ? ", the 2-step / no-lift shift patch" : "")}{(profile.LoadAxisPatch ? ", the 16-bit load axis" : "")}{(profile.MapSensor != MapSensor.Stock ? ", the 5120 patch for a " + (profile.MapSensor == MapSensor.FourBar ? "4" : "3") + " bar sensor" : "")}.",
             "Profile saved", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -253,7 +384,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        if (_session.Changes().Count > 0 || _session.AlNlsAddedThisSession)
+        if (_session.Changes().Count > 0 || _session.PatchesAddedThisSession)
         {
             if (MessageBox.Show(this, "Loading a profile replaces all your current edits. Continue?", "Load profile",
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -288,6 +419,14 @@ public partial class MainWindow : Window
         if (profile.LaunchPatch != _session.AlNlsAddedThisSession)
         {
             text += $"\n\n2-step / no-lift shift patch: {(profile.LaunchPatch ? "in the profile" : "not in the profile")}, {(_session.AlNlsAddedThisSession ? "added now" : "not added now")}.";
+        }
+        if (profile.LoadAxisPatch != _session.LoadAxisAddedThisSession)
+        {
+            text += $"\n\n16-bit load axis: {(profile.LoadAxisPatch ? "in the profile" : "not in the profile")}, {(_session.LoadAxisAddedThisSession ? "added now" : "not added now")}.";
+        }
+        if (profile.MapSensor != _session.MapSensor)
+        {
+            text += $"\n\nMAP sensor: {profile.MapSensor} in the profile, {_session.MapSensor} now.";
         }
         MessageBox.Show(this, text, "Compare with profile", MessageBoxButton.OK, MessageBoxImage.Information);
     }
@@ -548,7 +687,7 @@ public partial class MainWindow : Window
     private void UpdateSaveButton() =>
         SaveButton.IsEnabled = _session is not null
             && _stockChecksumsVerified
-            && (_session.Changes().Count > 0 || _session.AlNlsAddedThisSession)
+            && (_session.Changes().Count > 0 || _session.PatchesAddedThisSession)
             && SafetyChecker.CanSave(_findings, AcknowledgeWarnings.IsChecked == true);
 
     private async void Save_Click(object sender, RoutedEventArgs e)
@@ -590,6 +729,14 @@ public partial class MainWindow : Window
                 if (_session.AlNlsAddedThisSession)
                 {
                     changes += "\n  2-step / no-lift shift code added";
+                }
+                if (_session.LoadAxisAddedThisSession)
+                {
+                    changes += "\n  16-bit ignition load axis added";
+                }
+                if (_session.Pressure5120AddedThisSession)
+                {
+                    changes += "\n  5120 pressure patch added (" + (_session.MapSensor == MapSensor.FourBar ? "4 bar" : "3 bar") + " sensor)";
                 }
                 MessageBox.Show(this,
                     $"Saved {result.Path}\n\nChecksums corrected and verified by ME7Sum.\n\nChanged maps:\n{changes}\n\nNext: open NefMoto, read and keep a backup of your ECU first, then write this file.",

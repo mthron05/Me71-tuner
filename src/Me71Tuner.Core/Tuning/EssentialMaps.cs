@@ -14,11 +14,29 @@ public enum MapGroup
     LaunchAndShift,
 }
 
-/// <summary>One map the app shows. Everything else in the definition stays hidden.</summary>
-public sealed record EssentialMap(string Name, MapGroup Group, string Purpose, string ChangeWhen)
+/// <summary>Code patches the app can add. Some maps only exist once their patch is in the file.</summary>
+public enum PatchKind
+{
+    None,
+
+    /// <summary>Launch control / no-lift shift.</summary>
+    AlNls,
+
+    /// <summary>16-bit KFZW/KFZW2 load axis, for load above 191%.</summary>
+    LoadAxis16Bit,
+}
+
+/// <summary>
+/// One map the app shows. Everything else in the definition stays hidden.
+/// <paramref name="XdfTitle"/> is the definition's title when it differs from <paramref name="Name"/>.
+/// </summary>
+public sealed record EssentialMap(
+    string Name, MapGroup Group, string Purpose, string ChangeWhen, PatchKind RequiredPatch = PatchKind.None, string? XdfTitle = null)
 {
     /// <summary>Only editable when the launch control / no-lift-shift code patch is already in the file.</summary>
-    public bool RequiresAlNlsPatch => Group == MapGroup.LaunchAndShift;
+    public bool RequiresAlNlsPatch => RequiredPatch == PatchKind.AlNls;
+
+    public string TitleInDefinition => XdfTitle ?? Name;
 }
 
 /// <summary>An essential map matched to a concrete XDF entry, or the reason it couldn't be.</summary>
@@ -64,6 +82,8 @@ public static class EssentialMaps
         new("KFZW2", MapGroup.Timing, "Base ignition timing, second cam state", "Fuel octane or power"),
         new("KFZWOP", MapGroup.Timing, "Optimal timing for the torque model", "Kept in step with KFZW"),
         new("KFZWOP2", MapGroup.Timing, "Optimal timing for the torque model, second cam state", "Kept in step with KFZW2"),
+        new(LoadAxisPatch.AxisMapName, MapGroup.Timing, "Load points (%) of KFZW and KFZW2 once the 16-bit axis is installed", "Load above 191%",
+            PatchKind.LoadAxis16Bit, LoadAxisPatch.AxisXdfTitle),
         new("KFZWWLNM", MapGroup.Timing, "Intake-temp timing correction", "Hot intake temps"),
 
         new("NMAX", MapGroup.Limiters, "Rev limit", "Raising the rev limit"),
@@ -80,11 +100,11 @@ public static class EssentialMaps
         new("KFWDKPP", MapGroup.ThrottleBody, "Fallback throttle angle from load (limp mode)", "Rarely; only for limp-mode behavior"),
         new("WDKPMXN", MapGroup.ThrottleBody, "Maximum throttle angle for the load plausibility check", "EPC or plausibility faults after a swap"),
 
-        new("LaunchRPM", MapGroup.LaunchAndShift, "2-step: rpm held while the clutch is down and the car is stopped", "Setting launch rpm"),
-        new("SpeedThreshold", MapGroup.LaunchAndShift, "2-step only works below this road speed", "Setting launch rpm"),
-        new("RPMThreshold", MapGroup.LaunchAndShift, "No-lift shift only works above this rpm", "Setting no-lift shift"),
-        new("AccPedalThreshold", MapGroup.LaunchAndShift, "No-lift shift needs at least this much pedal", "Setting no-lift shift"),
-        new("IgnitionCutDuration", MapGroup.LaunchAndShift, "How long spark is cut during a no-lift shift", "Setting no-lift shift"),
+        new("LaunchRPM", MapGroup.LaunchAndShift, "2-step: rpm held while the clutch is down and the car is stopped", "Setting launch rpm", PatchKind.AlNls),
+        new("SpeedThreshold", MapGroup.LaunchAndShift, "2-step only works below this road speed", "Setting launch rpm", PatchKind.AlNls),
+        new("RPMThreshold", MapGroup.LaunchAndShift, "No-lift shift only works above this rpm", "Setting no-lift shift", PatchKind.AlNls),
+        new("AccPedalThreshold", MapGroup.LaunchAndShift, "No-lift shift needs at least this much pedal", "Setting no-lift shift", PatchKind.AlNls),
+        new("IgnitionCutDuration", MapGroup.LaunchAndShift, "How long spark is cut during a no-lift shift", "Setting no-lift shift", PatchKind.AlNls),
     ];
 
     /// <summary>
@@ -99,8 +119,10 @@ public static class EssentialMaps
 
     public static ResolvedMap Resolve(XdfDefinition definition, EssentialMap map)
     {
-        var candidates = definition.FindAll(map.Name)
-            .Where(t => !t.Categories.Any(c => PatchCategorySuffixes.Any(s => c.EndsWith(s, StringComparison.Ordinal))))
+        // Maps that only exist after one of the app's own patches may live in the patch categories.
+        var candidates = definition.FindAll(map.TitleInDefinition)
+            .Where(t => map.RequiredPatch == PatchKind.LoadAxis16Bit
+                || !t.Categories.Any(c => PatchCategorySuffixes.Any(s => c.EndsWith(s, StringComparison.Ordinal))))
             .ToList();
 
         if (candidates.Count == 0)

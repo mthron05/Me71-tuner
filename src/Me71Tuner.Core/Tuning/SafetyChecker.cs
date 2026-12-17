@@ -54,13 +54,7 @@ public static class SafetyChecker
                 (stock, now) => now - stock);
         }
 
-        foreach (var name in new[] { "LDRXN", "KFMIRL" })
-        {
-            CompareToStock(session, name, findings, (stock, now) => now > stock && now > limits.MaxLoadPercent,
-                (count, worst) => $"{count} cells request more than {limits.MaxLoadPercent:0.#}% load (up to {worst:0.#}%). The torque model (KFMIOP) only covers up to 191.2%, so torque calculations past it are unreliable.",
-                (stock, now) => now);
-        }
-
+        CheckLoadLimit(session, limits, findings);
         CheckMapSensorRange(session, limits, findings);
         CheckRevLimits(session, limits, findings);
 
@@ -92,6 +86,7 @@ public static class SafetyChecker
 
         CheckThrottleModel(session, findings);
         CheckLaunchAndShift(session, findings);
+        CheckMapSensor(session, findings);
 
         return findings;
     }
@@ -99,23 +94,88 @@ public static class SafetyChecker
     public static bool CanSave(IReadOnlyList<SafetyFinding> findings, bool warningsAcknowledged) =>
         !findings.Any(f => f.Severity == Severity.Error) && (warningsAcknowledged || findings.Count == 0);
 
+    private static void CheckLoadLimit(TuneSession session, SafetyLimits limits, List<SafetyFinding> findings)
+    {
+        if (session.LoadAxisInstalled && session.TryGetTable(LoadAxisPatch.AxisMapName, out _))
+        {
+            var axis = session.ReadWorking(LoadAxisPatch.AxisMapName);
+            var points = Enumerable.Range(0, axis.Length).Select(i => axis[i / axis.GetLength(1), i % axis.GetLength(1)]).ToList();
+            for (var i = 1; i < points.Count; i++)
+            {
+                if (points[i] <= points[i - 1])
+                {
+                    findings.Add(new(Severity.Error, LoadAxisPatch.AxisMapName,
+                        $"Load point {i + 1} ({points[i]:0.##}%) isn't above point {i} ({points[i - 1]:0.##}%). The axis must rise from left to right."));
+                    break;
+                }
+            }
+            if (session.LoadAxisAddedThisSession)
+            {
+                findings.Add(new(Severity.Warning, LoadAxisPatch.AxisMapName,
+                    "This file adds the 16-bit ignition load axis code from the S4wiki definition. It hasn't been tested on a running car by this app. Have boot-mode recovery ready before flashing."));
+            }
+            var top = points.Max();
+            foreach (var name in new[] { "LDRXN", "KFMIRL" })
+            {
+                CompareToStock(session, name, findings, (stock, now) => now > stock && now > top,
+                    (count, worst) => $"{count} cells request more load than the top of the ignition load axis ({top:0.#}%, up to {worst:0.#}%). Timing above the last load point just repeats the last column.",
+                    (stock, now) => now);
+            }
+            return;
+        }
+
+        foreach (var name in new[] { "LDRXN", "KFMIRL" })
+        {
+            CompareToStock(session, name, findings, (stock, now) => now > stock && now > limits.MaxLoadPercent,
+                (count, worst) => $"{count} cells request more than {limits.MaxLoadPercent:0.#}% load (up to {worst:0.#}%). The stock 8-bit ignition load axis and the torque model (KFMIOP) stop at 191%. Choose \"Load axis: 16-bit\" to go higher.",
+                (stock, now) => now);
+        }
+    }
+
     private static void CheckMapSensorRange(TuneSession session, SafetyLimits limits, List<SafetyFinding> findings)
     {
         if (!session.TryGetTable("KFLDHBN", out _))
         {
             return;
         }
-        var sensorRescaled = session.TryGetTable("DSLGRAD", out _) && session.ChangedCellCount("DSLGRAD") > 0;
-        if (sensorRescaled)
+        var limitHpa = session.Pressure5120Installed ? Pressure5120Patch.MaxPressureHpa : limits.StockMapSensorLimitHpa;
+        var why = session.Pressure5120Installed
+            ? "the ECU can represent even with the 5120 patch"
+            : "the ECU can represent without the 5120 patch (choose a 3 or 4 bar MAP sensor to add it)";
+
+        // Stock KFLDHBN already contains ratios up to 3.0 that boost never reaches, so only flag cells raised
+        // above stock into a range the sensor can't read.
+        var limitRatio = limitHpa / limits.SeaLevelHpa;
+        CompareToStock(session, "KFLDHBN", findings, (stock, now) => now > stock && now > limitRatio,
+            (count, worst) => $"{count} cells were raised to pressure ratios above what {why} (above {limitRatio:0.##}, about {limitHpa:0} hPa at sea level; highest {worst:0.##}). Boost control is blind above that.",
+            (stock, now) => now);
+    }
+
+    private static void CheckMapSensor(TuneSession session, List<SafetyFinding> findings)
+    {
+        if (session.Pressure5120AddedThisSession)
+        {
+            findings.Add(new(Severity.Warning, "5120",
+                "This file adds the 5120 pressure patch from the S4wiki definition. It hasn't been tested on a running car by this app. "
+                + $"Entries the definition marks unchanged or unsure were left alone: {string.Join(", ", Pressure5120Patch.LeftAlone)}. Review them yourself, and have boot-mode recovery ready before flashing."));
+        }
+        if (session.MapSensor == MapSensor.Stock)
         {
             return;
         }
-        // Stock KFLDHBN already contains ratios up to 3.0 that boost never reaches, so only flag cells raised
-        // above stock into a range the sensor can't read.
-        var limitRatio = limits.StockMapSensorLimitHpa / limits.SeaLevelHpa;
-        CompareToStock(session, "KFLDHBN", findings, (stock, now) => now > stock && now > limitRatio,
-            (count, worst) => $"{count} cells were raised to pressure ratios the stock MAP sensor setup can't read (above {limitRatio:0.##}, about {limits.StockMapSensorLimitHpa:0} hPa at sea level; highest {worst:0.##}). Boost control is blind above that.",
-            (stock, now) => now);
+        var sensor = session.MapSensor == MapSensor.ThreeBar ? "3 bar" : "4 bar";
+        var gradChanged = session.TryGetTable("DSLGRAD", out _) && session.ChangedCellCount("DSLGRAD") > 0;
+        var ofsChanged = session.TryGetTable("DSLOFS", out _) && session.ChangedCellCount("DSLOFS") > 0;
+        if (!gradChanged && !ofsChanged)
+        {
+            findings.Add(new(Severity.Error, "DSLGRAD",
+                $"A {sensor} MAP sensor is selected but DSLGRAD and DSLOFS still hold the stock sensor's values. Enter your sensor's slope and offset."));
+        }
+        else if (!gradChanged || !ofsChanged)
+        {
+            findings.Add(new(Severity.Warning, gradChanged ? "DSLOFS" : "DSLGRAD",
+                $"Only one of DSLGRAD and DSLOFS changed for the {sensor} sensor. Check that both match your sensor's data sheet."));
+        }
     }
 
     private static void CheckThrottleModel(TuneSession session, List<SafetyFinding> findings)

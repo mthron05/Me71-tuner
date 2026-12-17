@@ -7,20 +7,51 @@ namespace Me71Tuner.Core.Tuning;
 /// A stock image, a working copy being edited, and the definition that locates maps in both.
 /// The stock image is never modified.
 /// </summary>
+public enum MapSensor
+{
+    /// <summary>Stock 2.5 bar sensor (0 281 002 177).</summary>
+    Stock,
+
+    /// <summary>3 bar sensor; needs the 5120 patch.</summary>
+    ThreeBar,
+
+    /// <summary>4 bar sensor; needs the 5120 patch.</summary>
+    FourBar,
+}
+
+/// <summary>
+/// A stock image, a working copy being edited, and the definition that locates maps in both.
+/// The stock image is never modified. "Stock" values shown and compared against come from
+/// <see cref="Baseline"/>: the stock file plus any code patch added in this session, so a patch on its own
+/// doesn't count as an edit.
+/// </summary>
 public sealed class TuneSession
 {
     private readonly Dictionary<string, ResolvedMap> _baseMaps;
     private readonly IReadOnlyList<ResolvedMap> _baseList;
+    private readonly Lazy<IReadOnlyDictionary<int, double>?> _pressureDisplayFactors;
 
     private TuneSession(string stockPath, RomImage stock, XdfDefinition definition, string? identification)
     {
         StockPath = stockPath;
         Stock = stock;
         Working = stock.Clone();
+        Baseline = stock.Clone();
         Definition = definition;
         Identification = identification;
         _baseList = EssentialMaps.Resolve(definition);
         _baseMaps = _baseList.ToDictionary(m => m.Map.Name, StringComparer.Ordinal);
+        _pressureDisplayFactors = new(() =>
+        {
+            try
+            {
+                return Pressure5120Patch.DisplayFactors(definition);
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+        });
     }
 
     public string StockPath { get; }
@@ -29,13 +60,21 @@ public sealed class TuneSession
 
     public RomImage Working { get; }
 
+    /// <summary>The stock file with the code patches added in this session, and nothing else.</summary>
+    public RomImage Baseline { get; private set; }
+
     public XdfDefinition Definition { get; }
 
     /// <summary>The ECU ID string found in the file, e.g. "8D0907551M  2.7l V6/5VT  0002".</summary>
     public string? Identification { get; }
 
-    /// <summary>The essential maps. Launch settings only become available once the patch is in the working copy.</summary>
+    /// <summary>The essential maps. Maps that belong to a patch only become available once it's in the working copy.</summary>
     public IReadOnlyList<ResolvedMap> Maps => _baseList.Select(WithPatchState).ToList();
+
+    /// <summary>Whether any code patch was added in this session.</summary>
+    public bool PatchesAddedThisSession => AlNlsAddedThisSession || LoadAxisAddedThisSession || Pressure5120AddedThisSession;
+
+    // ---- Launch control / no-lift shift ----
 
     /// <summary>Whether the launch control / no-lift shift code is in the working copy.</summary>
     public bool AlNlsInstalled => AlNlsPatch.IsInstalled(Definition, Working);
@@ -46,7 +85,11 @@ public sealed class TuneSession
     /// <summary>Why the patch can't be added to the working copy, or null if it can.</summary>
     public string? AlNlsInstallProblem => AlNlsPatch.CheckCanInstall(Definition, Working);
 
-    public void InstallAlNls() => AlNlsPatch.Install(Definition, Working);
+    public void InstallAlNls()
+    {
+        AlNlsPatch.Install(Definition, Working);
+        RebuildBaseline();
+    }
 
     /// <summary>Removes a patch added in this session by restoring the stock bytes.</summary>
     public void RemoveAlNls()
@@ -63,10 +106,140 @@ public sealed class TuneSession
         {
             Working.WriteRaw(ftomn.Data, 0, 0, Stock.ReadRaw(ftomn.Data, 0, 0));
         }
+        RebuildBaseline();
     }
 
-    private ResolvedMap WithPatchState(ResolvedMap m) =>
-        m.Map.RequiresAlNlsPatch && m.IsAvailable && !AlNlsInstalled ? m with { Problem = AlNlsPatch.NotInstalled } : m;
+    // ---- 16-bit ignition load axis (load above 191%) ----
+
+    public bool LoadAxisInstalled => LoadAxisPatch.IsInstalled(Working);
+
+    public bool LoadAxisAddedThisSession => LoadAxisInstalled && !LoadAxisPatch.IsInstalled(Stock);
+
+    public string? LoadAxisInstallProblem => LoadAxisPatch.CheckCanInstall(Definition, Working);
+
+    public void InstallLoadAxis()
+    {
+        LoadAxisPatch.Install(Definition, Working);
+        RebuildBaseline();
+    }
+
+    /// <summary>Goes back to the stock 8-bit axis. Edits to the 16-bit axis are lost; KFZW/KFZW2 values are kept.</summary>
+    public void RemoveLoadAxis()
+    {
+        if (!LoadAxisAddedThisSession)
+        {
+            throw new InvalidOperationException("Only a patch added in this session can be removed.");
+        }
+        foreach (var (offset, length) in LoadAxisPatch.Regions)
+        {
+            Working.WriteBytes(offset, Stock.Bytes.Slice(offset, length));
+        }
+        RebuildBaseline();
+    }
+
+    // ---- MAP sensor and the 5120 patch ----
+
+    public bool Pressure5120Installed => Pressure5120Patch.IsInstalled(Working);
+
+    public bool Pressure5120AddedThisSession => Pressure5120Installed && !Pressure5120Patch.IsInstalled(Stock);
+
+    public string? Pressure5120InstallProblem => Pressure5120Patch.CheckCanInstall(Definition, Working);
+
+    /// <summary>The MAP sensor chosen for this tune. 3 and 4 bar need the 5120 patch, which choosing them adds.</summary>
+    public MapSensor MapSensor { get; private set; }
+
+    /// <summary>
+    /// Chooses the MAP sensor. 3 or 4 bar adds the 5120 patch (if it isn't there yet); stock takes out a 5120
+    /// patch added in this session. DSLGRAD and DSLOFS are never filled in for you: enter your sensor's values.
+    /// </summary>
+    public void SetMapSensor(MapSensor sensor)
+    {
+        if (sensor == MapSensor)
+        {
+            return;
+        }
+        if (sensor == MapSensor.Stock)
+        {
+            if (Pressure5120Installed && !Pressure5120AddedThisSession)
+            {
+                throw new InvalidOperationException("The stock file already has the 5120 patch, so it can't be set back to the stock sensor here.");
+            }
+            if (Pressure5120AddedThisSession)
+            {
+                Pressure5120Patch.Remove(Definition, Working, Stock, Baseline);
+                RebuildBaseline();
+            }
+        }
+        else if (!Pressure5120Installed)
+        {
+            Pressure5120Patch.Install(Definition, Working);
+            RebuildBaseline();
+        }
+        MapSensor = sensor;
+    }
+
+    private void RebuildBaseline()
+    {
+        var baseline = Stock.Clone();
+        if (AlNlsAddedThisSession)
+        {
+            AlNlsPatch.Install(Definition, baseline);
+        }
+        if (LoadAxisAddedThisSession)
+        {
+            LoadAxisPatch.Install(Definition, baseline);
+        }
+        if (Pressure5120AddedThisSession)
+        {
+            Pressure5120Patch.Install(Definition, baseline);
+        }
+        Baseline = baseline;
+    }
+
+    private ResolvedMap WithPatchState(ResolvedMap m)
+    {
+        if (!m.IsAvailable)
+        {
+            return m;
+        }
+        if (m.Map.RequiredPatch == PatchKind.AlNls && !AlNlsInstalled)
+        {
+            return m with { Problem = AlNlsPatch.NotInstalled };
+        }
+        if (m.Map.RequiredPatch == PatchKind.LoadAxis16Bit && !LoadAxisInstalled)
+        {
+            return m with { Problem = LoadAxisPatch.NotInstalled };
+        }
+
+        var table = m.Table!;
+        if (m.Map.Name is "KFZW" or "KFZW2" && LoadAxisInstalled)
+        {
+            if (LoadAxisPatch.SixteenBitVariant(Definition, m.Map.Name) is not { } sixteen)
+            {
+                return m with { Problem = "The definition has no 16-bit-load version of this map." };
+            }
+            table = sixteen;
+        }
+        if (Pressure5120Installed && _pressureDisplayFactors.Value is { } factors)
+        {
+            table = WithPressureScaling(table, factors);
+        }
+        return ReferenceEquals(table, m.Table) ? m : m with { Table = table };
+    }
+
+    /// <summary>Reads 5120-rescaled values so they still show the same real-world number.</summary>
+    private static XdfTable WithPressureScaling(XdfTable table, IReadOnlyDictionary<int, double> factors)
+    {
+        static XdfAxis? Axis(XdfAxis? axis, IReadOnlyDictionary<int, double> factors) =>
+            axis?.Data is { } d && factors.TryGetValue(d.Address, out var f) ? axis with { Math = axis.Math.WithInputScaled(f) } : axis;
+
+        var math = factors.TryGetValue(table.Data.Address, out var factor) ? table.Math.WithInputScaled(factor) : table.Math;
+        var x = Axis(table.XAxis, factors);
+        var y = Axis(table.YAxis, factors);
+        return ReferenceEquals(math, table.Math) && ReferenceEquals(x, table.XAxis) && ReferenceEquals(y, table.YAxis)
+            ? table
+            : table with { Math = math, XAxis = x, YAxis = y };
+    }
 
     /// <summary>
     /// Opens a stock file. Fails if the file isn't a 1 MB image, or if the definition was made for another file.
@@ -115,7 +288,8 @@ public sealed class TuneSession
         return false;
     }
 
-    public double[,] ReadStock(string name) => MapValues.Read(Stock, RequireTable(name));
+    /// <summary>Values before your edits: the stock file, plus any patch added in this session.</summary>
+    public double[,] ReadStock(string name) => MapValues.Read(Baseline, RequireTable(name));
 
     public double[,] ReadWorking(string name) => MapValues.Read(Working, RequireTable(name));
 
@@ -142,7 +316,7 @@ public sealed class TuneSession
         {
             for (var c = 0; c < table.Columns; c++)
             {
-                Working.WriteRaw(table.Data, r, c, Stock.ReadRaw(table.Data, r, c));
+                Working.WriteRaw(table.Data, r, c, Baseline.ReadRaw(table.Data, r, c));
             }
         }
     }
@@ -155,7 +329,7 @@ public sealed class TuneSession
         {
             for (var c = 0; c < table.Columns; c++)
             {
-                if (Working.ReadRaw(table.Data, r, c) != Stock.ReadRaw(table.Data, r, c))
+                if (Working.ReadRaw(table.Data, r, c) != Baseline.ReadRaw(table.Data, r, c))
                 {
                     count++;
                 }
@@ -172,7 +346,7 @@ public sealed class TuneSession
             .ToList();
 
     /// <summary>
-    /// True when bytes outside the essential maps differ from stock. The app only writes essential maps,
+    /// True when bytes outside the essential maps differ from the baseline (stock plus added patches). The app only writes essential maps,
     /// so this should never happen; it guards against bugs.
     /// </summary>
     public bool HasChangesOutsideEssentialMaps()
@@ -193,18 +367,8 @@ public sealed class TuneSession
                 }
             }
         }
-        if (AlNlsAddedThisSession)
-        {
-            foreach (var (offset, length) in AlNlsPatch.Regions)
-            {
-                Array.Fill(allowed, true, offset, length);
-            }
-            if (Definition.FindAll(AlNlsPatch.FtomnName).FirstOrDefault(t => t.IsSupported) is { } ftomn)
-            {
-                Array.Fill(allowed, true, ftomn.Data.Address, ftomn.Data.ElementSizeBytes);
-            }
-        }
-        var stock = Stock.Bytes;
+        // Patches added in this session are already in Baseline, so their bytes don't show up as differences.
+        var stock = Baseline.Bytes;
         var working = Working.Bytes;
         for (var i = 0; i < stock.Length; i++)
         {

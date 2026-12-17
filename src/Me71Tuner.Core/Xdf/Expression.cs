@@ -44,6 +44,17 @@ public sealed class Expression
 
     public double Evaluate(double x) => _root.Eval(x);
 
+    /// <summary>
+    /// The same equation applied to <c>X * factor</c>. Used when a patch stores a value at a different scale
+    /// (e.g. half the raw number) but the real-world value must read the same.
+    /// </summary>
+    public Expression WithInputScaled(double factor)
+    {
+        var scaled = "(X*" + factor.ToString("R", CultureInfo.InvariantCulture) + ")";
+        var text = string.Concat(Text.Select(c => c is 'X' or 'x' ? scaled : c.ToString()));
+        return Parse(text);
+    }
+
     private abstract class Node
     {
         public abstract double Eval(double x);
