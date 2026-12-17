@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -25,3 +28,14 @@ jobs:
         with:
           name: Me71Tuner-win-x64
           path: publish/
+
+      # Pushes to first-version also publish the .exe as a pre-release, so it has a plain download link.
+      - name: Publish pre-release with the .exe
+        if: github.event_name == 'push' && github.ref == 'refs/heads/first-version'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "build-${{ github.run_number }}"
+          Compress-Archive -Path publish/* -DestinationPath Me71Tuner-win-x64.zip
+          gh release create $tag publish/Me71Tuner.exe Me71Tuner-win-x64.zip --prerelease --target ${{ github.sha }} --title "Me71Tuner build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Not tested in a car. Keep a full ECU backup before flashing anything."
