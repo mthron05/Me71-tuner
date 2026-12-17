@@ -36,6 +36,9 @@ public sealed class LogFile
 
     public string Source { get; }
 
+    /// <summary>Full path of the file the log was read from, when it came from a file.</summary>
+    public string? FilePath { get; private init; }
+
     /// <summary>Variable names from the header row, in column order.</summary>
     public IReadOnlyList<string> Columns { get; }
 
@@ -82,7 +85,20 @@ public sealed class LogFile
     public IReadOnlyList<int> IndexesStartingWith(string prefix) =>
         Columns.Select((n, i) => (n, i)).Where(c => c.n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(c => c.i).ToList();
 
-    public static LogFile Load(string path) => Parse(File.ReadAllLines(path), Path.GetFileName(path));
+    public static LogFile Load(string path)
+    {
+        var log = Parse(File.ReadAllLines(path), Path.GetFileName(path));
+        return new LogFile(log, Path.GetFullPath(path));
+    }
+
+    private LogFile(LogFile other, string filePath)
+    {
+        Source = other.Source;
+        Columns = other.Columns;
+        Samples = other.Samples;
+        _columnIndex = other._columnIndex;
+        FilePath = filePath;
+    }
 
     public static LogFile Parse(IReadOnlyList<string> lines, string source = "log")
     {

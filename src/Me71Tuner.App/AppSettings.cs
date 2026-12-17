@@ -12,6 +12,8 @@ public sealed class AppSettings
 
     public string? Me7LoggerPath { get; set; }
 
+    public string? EcuxPlotPath { get; set; }
+
     /// <summary>ecuflash.exe, when it isn't in the app's own "flasher" folder.</summary>
     public string? EcuflashPath { get; set; }
 

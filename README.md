@@ -51,7 +51,8 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
    temps, and works out cell-by-cell suggestions from what was logged: timing pulled from KFZW/KFZW2 cells
    where knock retard showed up (by the amount the ECU already pulled), and MLHFM scaled by part-throttle fuel
    trims or, if you pick a wideband column, by wideband vs target at full throttle. Nothing is written until
-   you tick suggestions and press Apply, and the safety checks still run before saving.
+   you tick suggestions and press Apply, and the safety checks still run before saving. "Open in ECUxPlot"
+   opens the selected log (or all loaded logs) in ECUxPlot, if it's installed.
    - *Boost control*: with N75 duty (ldtvm) and the PID terms (ldptv, lditv_w, ldrdtv, ldimx_w; ME7Info aliases BoostPID-P/I/D-Result and BoostPID-I-Max) logged, each
      full-throttle pull is summarized (rpm where it reached target, overshoot, swings across target, duty at
      95%+, I term stuck at its KFLDIMX limit) and charted over time. "Boost PID by rpm" averages error, duty and

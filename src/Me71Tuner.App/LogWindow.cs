@@ -87,6 +87,7 @@ public sealed class LogWindow : Window
         tools.Children.Add(new Separator { Width = 12, Visibility = Visibility.Hidden });
         tools.Children.Add(MakeButton("Add logs...", AddLogs_Click, "Load one or more ME7Logger CSV files"));
         tools.Children.Add(MakeButton("Clear logs", (_, _) => { _logs.Clear(); RefreshLogs(); }, null));
+        tools.Children.Add(MakeButton("Open in ECUxPlot", OpenEcuxPlot_Click, "Open the selected log (or all loaded logs) in ECUxPlot"));
         DockPanel.SetDock(tools, Dock.Top);
         root.Children.Add(tools);
 
@@ -454,6 +455,49 @@ public sealed class LogWindow : Window
             "Logger config saved", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private void OpenEcuxPlot_Click(object sender, RoutedEventArgs e)
+    {
+        List<LogFile> chosen = _logList.SelectedIndex >= 0 && _logList.SelectedIndex < _logs.Count ? [_logs[_logList.SelectedIndex]] : _logs;
+        var files = chosen.Select(l => l.FilePath).OfType<string>().Where(File.Exists).Distinct().ToList();
+        if (files.Count == 0)
+        {
+            MessageBox.Show(this, "Load a log first (Add logs, or Start logging).", "ECUxPlot", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var exe = _settings.EcuxPlotPath;
+        if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+        {
+            exe = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }
+                .Select(f => Path.Combine(Environment.GetFolderPath(f), "ECUxPlot", "ECUxPlot.exe"))
+                .FirstOrDefault(File.Exists);
+        }
+        if (exe is null)
+        {
+            var dialog = new OpenFileDialog { Title = "Find ECUxPlot.exe", Filter = "ECUxPlot (ECUxPlot.exe)|ECUxPlot.exe|Programs (*.exe)|*.exe" };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+            exe = dialog.FileName;
+        }
+        _settings.EcuxPlotPath = exe;
+        _settings.Save();
+        var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+        foreach (var f in files)
+        {
+            start.ArgumentList.Add(f);
+        }
+        try
+        {
+            Process.Start(start);
+            _status.Text = $"Opened {files.Count} log(s) in ECUxPlot.";
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Can't start ECUxPlot", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void SetLogger_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Title = "Find ME7Logger.exe", Filter = "ME7Logger (ME7Logger.exe)|ME7Logger.exe|Programs (*.exe)|*.exe" };
@@ -583,7 +627,7 @@ public sealed class LogWindow : Window
         }
         try
         {
-            var log = LogFile.Parse(ReadShared(_liveLogPath), Path.GetFileName(_liveLogPath));
+            var log = LogFile.Load(_liveLogPath);
             _logs.Add(log);
             RefreshLogs();
             Analyze();

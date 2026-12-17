@@ -214,3 +214,24 @@ public class EcuFlashTests
         Assert.Null(Me71Tuner.Core.Flashing.EcuFlash.FindSoftwareVersion("8D0907551M", "8D0907551M"));
     }
 }
+
+public class LogFilePathTests
+{
+    [Fact]
+    public void LoadKeepsTheFullPath()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"me71-{Guid.NewGuid():N}.csv");
+        File.WriteAllLines(path, ["TimeStamp, nmot_w", "0, 800"]);
+        try
+        {
+            var log = LogFile.Load(path);
+            Assert.Equal(Path.GetFullPath(path), log.FilePath);
+            Assert.Equal(0, log.IndexOf("TimeStamp"));
+            Assert.Single(log.Samples);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+}
