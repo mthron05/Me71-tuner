@@ -19,7 +19,7 @@ public sealed record SuggestedEdit(string Map, int Row, int Col, double Current,
     public double Change => Suggested - Current;
 }
 
-public sealed record LogReport(int SampleCount, IReadOnlyList<LogFinding> Findings, IReadOnlyList<SuggestedEdit> Edits);
+public sealed record LogReport(int SampleCount, IReadOnlyList<LogFinding> Findings, IReadOnlyList<SuggestedEdit> Edits, BoostReport? Boost = null);
 
 /// <summary>Thresholds for the analysis. These decide what gets flagged, not what values go in the tune.</summary>
 public sealed record LogAnalysisOptions
@@ -85,10 +85,11 @@ public static class LogAnalyzer
 
     /// <summary>The variables the analysis uses, for setting up the logger.</summary>
     public static IReadOnlyList<string> WantedVariables { get; } =
-    [
-        "nmot_w", "rl_w", "rlsol_w", "pvdks_w", "pssol_w", "wped_w", "wkr_x", "zwout", "lamsoni_w", "lamsbg_w",
-        "fr_w", "fra_w", "B_lr", "uhfm_w", "mshfm_w", "ti_b1", "tans", "ldtvm", "vfzg",
-    ];
+        new[]
+        {
+            "nmot_w", "rl_w", "rlsol_w", "pvdks_w", "pssol_w", "wped_w", "wkr_x", "zwout", "lamsoni_w", "lamsbg_w",
+            "fr_w", "fra_w", "B_lr", "uhfm_w", "mshfm_w", "ti_b1", "tans", "tmot", "vfzg",
+        }.Concat(BoostAnalyzer.WantedVariables).Distinct().ToList();
 
     public static LogReport Analyze(TuneSession session, IEnumerable<LogFile> logs, LogAnalysisOptions? options = null)
     {
@@ -113,8 +114,10 @@ public static class LogAnalyzer
         AnalyzeKnock(session, views, options, findings, edits);
         AnalyzeFuel(session, views, options, findings, edits);
         AnalyzeBoostAndLoad(views, options, findings);
+        var boost = BoostAnalyzer.Analyze(logList, options.WotPedalPercent, onTargetHpa: 50);
+        AddBoostControlFindings(boost, options, findings);
         AnalyzeInjectorsAndIntake(views, options, findings);
-        return new LogReport(samples, findings, edits);
+        return new LogReport(samples, findings, edits, boost);
     }
 
     private static void AnalyzeKnock(TuneSession session, List<View> views, LogAnalysisOptions o, List<LogFinding> findings, List<SuggestedEdit> edits)
@@ -402,6 +405,54 @@ public static class LogAnalyzer
             findings.Add(new(LogSeverity.Warning, "Load",
                 "Actual load is well under requested load at " +
                 string.Join(", ", shortLoad.Select(b => $"{b.Key} rpm ({b.Value.Sum / b.Value.Count:0.#}%)")) + "."));
+        }
+    }
+
+    private static void AddBoostControlFindings(BoostReport boost, LogAnalysisOptions o, List<LogFinding> findings)
+    {
+        if (boost.Pulls.Count == 0)
+        {
+            return;
+        }
+        var pidMissing = boost.MissingVariables.Intersect(["ldtvm", "ldptv", "lditv_w", "ldrdtv", "ldimxr"]).ToList();
+        if (pidMissing.Count > 0)
+        {
+            findings.Add(new(LogSeverity.Info, "Boost PID", $"Not logged: {string.Join(", ", pidMissing)}. Log them to see N75 duty and the P, I and D terms."));
+        }
+        foreach (var pull in boost.Pulls)
+        {
+            var notes = new List<string>();
+            if (pull.SpoolRpm is { } spool)
+            {
+                notes.Add($"on target from {spool:0} rpm");
+            }
+            else
+            {
+                notes.Add("never reached the requested boost");
+            }
+            if (pull.MaxOvershootHpa > o.BoostOvershootHpa)
+            {
+                notes.Add($"overshoot {pull.MaxOvershootHpa:0} hPa at {pull.MaxOvershootRpm:0} rpm");
+            }
+            if (pull.Oscillations >= 2)
+            {
+                notes.Add($"{pull.Oscillations} swings across target (oscillation)");
+            }
+            if (!double.IsNaN(pull.MaxDutyPercent))
+            {
+                notes.Add($"N75 duty up to {pull.MaxDutyPercent:0}%");
+            }
+            if (pull.DutyMaxedShare >= 0.1)
+            {
+                notes.Add($"duty at 95%+ for {pull.DutyMaxedShare:P0} of the pull (wastegate fully shut: turbo limit, boost leak or KFLDRL)");
+            }
+            if (pull.ITermAtLimitShare >= 0.3)
+            {
+                notes.Add($"I term at its limit for {pull.ITermAtLimitShare:P0} of the pull (KFLDIMX caps it)");
+            }
+            var problem = pull.SpoolRpm is null || pull.MaxOvershootHpa > o.BoostOvershootHpa || pull.Oscillations >= 2
+                || pull.DutyMaxedShare >= 0.1 || pull.ITermAtLimitShare >= 0.3;
+            findings.Add(new(problem ? LogSeverity.Warning : LogSeverity.Info, "Boost pull", $"{pull.Label}: {string.Join("; ", notes)}."));
         }
     }
 

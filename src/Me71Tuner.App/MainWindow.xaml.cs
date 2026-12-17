@@ -520,6 +520,7 @@ public partial class MainWindow : Window
         MapGrid.Columns.Clear();
         MapGrid.ItemsSource = null;
         RevertButton.IsEnabled = false;
+        ScaleButton.IsEnabled = false;
 
         if (_session is null || name is null)
         {
@@ -608,6 +609,7 @@ public partial class MainWindow : Window
         }
         MapGrid.ItemsSource = rows;
         RevertButton.IsEnabled = true;
+        ScaleButton.IsEnabled = true;
     }
 
     private Style ChangedCellStyle(int column)
@@ -646,6 +648,46 @@ public partial class MainWindow : Window
     {
         RefreshTreeLabels();
         RefreshFindings();
+    }
+
+    private void Scale_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null || _selectedMap is null)
+        {
+            return;
+        }
+        var dialog = new ScaleDialog(_selectedMap) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+        var factor = 1 + (dialog.Percent / 100);
+        var before = _session.ReadWorking(_selectedMap);
+        var deltas = new List<(int Row, int Col, double Delta)>();
+        var clipped = 0;
+        for (var r = 0; r < before.GetLength(0); r++)
+        {
+            for (var c = 0; c < before.GetLength(1); c++)
+            {
+                try
+                {
+                    var stored = _session.SetValue(_selectedMap, r, c, before[r, c] * factor);
+                    deltas.Add((r, c, stored - before[r, c]));
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    clipped++;
+                }
+            }
+        }
+        ApplyLinked(_selectedMap, deltas);
+        ShowMap(_selectedMap);
+        OnMapEdited();
+        if (clipped > 0)
+        {
+            MessageBox.Show(this, $"{clipped} cells couldn't take the new value (out of the storable range) and were left as they were.",
+                "Scale map", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void Revert_Click(object sender, RoutedEventArgs e)

@@ -123,3 +123,50 @@ public class LogAnalyzerRealFileTests(ITestOutputHelper output)
         Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Severity == Severity.Error);
     }
 }
+
+public class BoostAnalyzerTests
+{
+    [Fact]
+    public void FindsPullsOvershootOscillationAndMaxedDuty()
+    {
+        var lines = new List<string> { "TimeStamp, nmot_w, wped_w, pvdks_w, pssol_w, pus_w, ldtvm, ldptv, lditv_w, ldrdtv, ldimxr" };
+        // Idle, then a 3 second pull: spools at sample 10, overshoots 180 hPa, swings around, duty pinned at 98%.
+        for (var i = 0; i < 5; i++)
+        {
+            lines.Add(FormattableString.Invariant($"{i * 0.05:0.00}, 900, 0, 1000, 1000, 1000, 0, 0, 0, 0, 50"));
+        }
+        for (var i = 0; i < 60; i++)
+        {
+            var t = 0.25 + (i * 0.05);
+            var rpm = 3000 + (i * 50);
+            var req = 2200.0;
+            var act = i < 10 ? 1200 + (i * 100) : i < 14 ? 2380 : i < 18 ? 2050 : i < 22 ? 2300 : 2210;
+            var duty = i < 30 ? 98 : 70;
+            var iterm = i < 30 ? 50 : 30;
+            lines.Add(FormattableString.Invariant($"{t:0.00}, {rpm}, 100, {act}, {req}, 1000, {duty}, 5, {iterm}, 1, 50"));
+        }
+        lines.Add("3.30, 6000, 0, 1500, 1000, 1000, 0, 0, 0, 0, 50");
+
+        var report = BoostAnalyzer.Analyze([LogFile.Parse(lines, "pull.csv")]);
+        var pull = Assert.Single(report.Pulls);
+        Assert.Equal(3500, pull.SpoolRpm);
+        Assert.Equal(180, pull.MaxOvershootHpa, 3);
+        Assert.True(pull.Oscillations >= 2);
+        Assert.Equal(98, pull.MaxDutyPercent);
+        Assert.InRange(pull.DutyMaxedShare, 0.45, 0.55);
+        Assert.InRange(pull.ITermAtLimitShare, 0.45, 0.55);
+        Assert.Empty(report.MissingVariables);
+        Assert.NotEmpty(report.Bands);
+        Assert.Contains(report.HoldingDuty, c => c.BoostHpa == 1200 && c.DutyPercent is >= 70 and <= 98);
+    }
+
+    [Fact]
+    public void ReportsMissingPidVariables()
+    {
+        var log = LogFile.Parse(["TimeStamp, nmot_w, wped_w, pvdks_w, pssol_w", "0, 3000, 100, 2000, 2000", "1.5, 4000, 100, 2000, 2000"]);
+        var report = BoostAnalyzer.Analyze([log]);
+        Assert.Single(report.Pulls);
+        Assert.Contains("ldtvm", report.MissingVariables);
+        Assert.True(double.IsNaN(report.Pulls[0].MaxDutyPercent));
+    }
+}

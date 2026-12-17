@@ -52,6 +52,12 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
    where knock retard showed up (by the amount the ECU already pulled), and MLHFM scaled by part-throttle fuel
    trims or, if you pick a wideband column, by wideband vs target at full throttle. Nothing is written until
    you tick suggestions and press Apply, and the safety checks still run before saving.
+   - *Boost control*: with N75 duty (ldtvm) and the PID terms (ldptv, lditv_w, ldrdtv, ldimxr) logged, each
+     full-throttle pull is summarized (rpm where it reached target, overshoot, swings across target, duty at
+     95%+, I term stuck at its KFLDIMX limit) and charted over time. "Boost PID by rpm" averages error, duty and
+     P/I/D per 250 rpm, and "Duty that held boost" shows the duty the car actually used to hold each boost
+     level. The PID gain maps (LDRQ0DY, LDRQ1DY, KFLDRQ2, LDRQ0S, LDRQ1ST, UMDYLDR) are in the Boost control
+     group, and "Scale map by %" changes a whole map (such as a gain) by the percentage you enter.
 8. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
 
 ## Setup

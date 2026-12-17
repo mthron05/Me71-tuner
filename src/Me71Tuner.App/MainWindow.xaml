@@ -82,6 +82,8 @@
 
                 <StackPanel Grid.Row="0" Margin="0,0,0,6">
                     <DockPanel>
+                        <Button x:Name="ScaleButton" DockPanel.Dock="Right" Content="Scale map by %..." Click="Scale_Click" IsEnabled="False" Padding="8,2" Margin="6,0,0,0"
+                                ToolTip="Multiply every cell of this map by the same percentage, for example to change a PID gain" />
                         <Button x:Name="RevertButton" DockPanel.Dock="Right" Content="Revert map to stock" Click="Revert_Click" IsEnabled="False" Padding="8,2" />
                         <TextBlock x:Name="MapTitle" FontSize="18" FontWeight="SemiBold" Text="Open a stock file to start" />
                     </DockPanel>

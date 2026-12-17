@@ -54,6 +54,11 @@ public sealed class LogWindow : Window
     private readonly TextBox _mafSamples = new() { Width = 50, Text = "20" };
     private readonly TextBlock _status = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly DataGrid _grid;
+    private readonly ListBox _pulls = new() { Width = 300 };
+    private readonly PullChart _chart = new() { MinHeight = 260 };
+    private readonly DataGrid _bands = ReadOnlyGrid();
+    private readonly DataGrid _holding = ReadOnlyGrid();
+    private BoostReport? _boost;
 
     public LogWindow(TuneSession session, AppSettings settings, Action afterApply)
     {
@@ -62,7 +67,7 @@ public sealed class LogWindow : Window
         _afterApply = afterApply;
         Title = "Logs and suggested edits";
         Width = 1100;
-        Height = 760;
+        Height = 820;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var root = new DockPanel { Margin = new Thickness(10) };
@@ -109,15 +114,6 @@ public sealed class LogWindow : Window
         DockPanel.SetDock(_status, Dock.Bottom);
         root.Children.Add(_status);
 
-        var editsHeader = new TextBlock
-        {
-            Text = "Suggested edits (worked out from the logs; tick the ones you want, then apply)",
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 8, 0, 2),
-        };
-        DockPanel.SetDock(editsHeader, Dock.Top);
-        root.Children.Add(editsHeader);
-
         _grid = new DataGrid
         {
             ItemsSource = _rows,
@@ -136,7 +132,40 @@ public sealed class LogWindow : Window
         {
             _grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(path), IsReadOnly = true });
         }
-        root.Children.Add(_grid);
+        var editsPanel = new DockPanel();
+        var editsHeader = new TextBlock
+        {
+            Text = "Worked out from the logs. Tick the ones you want, then apply.",
+            Margin = new Thickness(0, 4, 0, 4),
+        };
+        DockPanel.SetDock(editsHeader, Dock.Top);
+        editsPanel.Children.Add(editsHeader);
+        editsPanel.Children.Add(_grid);
+
+        var pullsPanel = new DockPanel();
+        DockPanel.SetDock(_pulls, Dock.Left);
+        pullsPanel.Children.Add(_pulls);
+        pullsPanel.Children.Add(new Border { Child = _chart, Margin = new Thickness(6, 0, 0, 0), BorderBrush = System.Windows.Media.Brushes.LightGray, BorderThickness = new Thickness(1) });
+        _pulls.SelectionChanged += (_, _) => ShowPull();
+
+        var holdingPanel = new DockPanel();
+        var holdingNote = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 4),
+            Text = "Average N75 duty (ldtvm) while boost was within 50 hPa of the request at full throttle, by rpm and requested boost above ambient. " +
+                   "KFLDIMX (I-term limit) and KFLDRL are laid out by rpm and boost too, so this is the duty your turbos actually needed. The app doesn't write it anywhere.",
+        };
+        DockPanel.SetDock(holdingNote, Dock.Top);
+        holdingPanel.Children.Add(holdingNote);
+        holdingPanel.Children.Add(_holding);
+
+        var tabs = new TabControl();
+        tabs.Items.Add(new TabItem { Header = "Suggested edits", Content = editsPanel });
+        tabs.Items.Add(new TabItem { Header = "Boost pulls (chart)", Content = pullsPanel });
+        tabs.Items.Add(new TabItem { Header = "Boost PID by rpm", Content = _bands });
+        tabs.Items.Add(new TabItem { Header = "Duty that held boost", Content = holdingPanel });
+        root.Children.Add(tabs);
 
         Content = root;
         RefreshLogs();
@@ -198,6 +227,11 @@ public sealed class LogWindow : Window
         {
             _findings.ItemsSource = null;
             _rows.Clear();
+            _boost = null;
+            _pulls.ItemsSource = null;
+            _bands.ItemsSource = null;
+            _holding.ItemsSource = null;
+            _chart.Show([], [], "", "");
             _status.Text = "Add one or more ME7Logger CSV logs to start.";
         }
     }
@@ -227,7 +261,74 @@ public sealed class LogWindow : Window
         {
             _rows.Add(new SuggestionRow(edit, CellLabel(edit)));
         }
+        _boost = report.Boost;
+        _pulls.ItemsSource = _boost?.Pulls.Select(p => p.Label).ToList();
+        _bands.ItemsSource = _boost?.Bands.Select(b => new
+        {
+            Rpm = b.Rpm,
+            Samples = b.Samples,
+            ErrorHpa = Round(b.ErrorHpa, 0),
+            N75Duty = Round(b.DutyPercent, 1),
+            P = Round(b.PTerm, 2),
+            I = Round(b.ITerm, 2),
+            D = Round(b.DTerm, 2),
+            ILimit = Round(b.ITermLimit, 2),
+        }).ToList();
+        _holding.ItemsSource = _boost?.HoldingDuty.Select(c => new
+        {
+            Rpm = c.Rpm,
+            BoostAboveAmbientHpa = c.BoostHpa,
+            N75Duty = Round(c.DutyPercent, 1),
+            Samples = c.Samples,
+        }).ToList();
+        _chart.Show([], [], "", "");
         _status.Text = $"{report.SampleCount:N0} samples read. {report.Edits.Count} suggested cell changes. None are applied until you tick them and press Apply.";
+    }
+
+    private static DataGrid ReadOnlyGrid() => new()
+    {
+        AutoGenerateColumns = true,
+        IsReadOnly = true,
+        CanUserAddRows = false,
+        HeadersVisibility = DataGridHeadersVisibility.Column,
+    };
+
+    private static string Round(double? value, int digits) =>
+        value is { } v && !double.IsNaN(v) ? Math.Round(v, digits).ToString(CultureInfo.CurrentCulture) : "";
+
+    private void ShowPull()
+    {
+        if (_boost is null || _pulls.SelectedIndex < 0 || _pulls.SelectedIndex >= _boost.Pulls.Count)
+        {
+            return;
+        }
+        var pull = _boost.Pulls[_pulls.SelectedIndex];
+        var log = _logs.FirstOrDefault(l => l.Source == pull.Log);
+        if (log is null)
+        {
+            return;
+        }
+        var first = Math.Max(0, pull.FirstSample - 10);
+        var last = Math.Min(log.Samples.Count - 1, pull.LastSample + 10);
+        var timeCol = log.IndexOfAny("TimeStamp", "time");
+        var time = Enumerable.Range(first, last - first + 1)
+            .Select(k => timeCol >= 0 && !double.IsNaN(log.Samples[k][timeCol]) ? log.Samples[k][timeCol] : k * 0.05).ToList();
+        List<double> Values(params string[] names)
+        {
+            var c = log.IndexOfAny(names);
+            return Enumerable.Range(first, last - first + 1).Select(k => c >= 0 ? log.Samples[k][c] : double.NaN).ToList();
+        }
+        var series = new List<ChartSeries>
+        {
+            new("Requested boost", System.Windows.Media.Colors.Gray, Values("pssol_w", "pssol", "BoostPressureDesired"), false),
+            new("Actual boost", System.Windows.Media.Colors.Black, Values("pvdks_w", "pvdks", "BoostPressureActual"), false),
+            new("N75 duty", System.Windows.Media.Colors.OrangeRed, Values("ldtvm", "ldtvm_w", "WastegateDutyCycle"), true),
+            new("P", System.Windows.Media.Colors.SteelBlue, Values("ldptv", "ldptv_w"), true),
+            new("I", System.Windows.Media.Colors.SeaGreen, Values("lditv_w", "lditv"), true),
+            new("D", System.Windows.Media.Colors.MediumPurple, Values("ldrdtv", "ldrdtv_w"), true),
+            new("I limit", System.Windows.Media.Colors.Goldenrod, Values("ldimxr", "ldimxr_w", "ldimx"), true),
+        };
+        _chart.Show(time, series.Where(s => s.Values.Any(v => !double.IsNaN(v))).ToList(), "hPa", "%");
     }
 
     private string CellLabel(SuggestedEdit edit)
