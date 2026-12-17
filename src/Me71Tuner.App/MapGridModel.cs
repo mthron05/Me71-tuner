@@ -1,0 +1,52 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+
+namespace Me71Tuner.App;
+
+/// <summary>One editable cell. Writes go through the session so values are rounded to what the ECU can store.</summary>
+public sealed class MapCell(double initial, double stock, Func<double, double> write) : INotifyPropertyChanged
+{
+    private double _value = initial;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public double Stock { get; } = stock;
+
+    public double Value
+    {
+        get => _value;
+        set
+        {
+            if (value.Equals(_value))
+            {
+                return;
+            }
+            try
+            {
+                _value = write(value);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+            {
+                System.Windows.MessageBox.Show(ex.Message, "Value not stored", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            }
+            OnChanged();
+            OnChanged(nameof(IsChanged));
+            OnChanged(nameof(ToolTip));
+        }
+    }
+
+    public bool IsChanged => Math.Abs(_value - Stock) > 1e-9;
+
+    public string ToolTip => "Stock: " + Stock.ToString("0.#####", CultureInfo.CurrentCulture);
+
+    private void OnChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>A displayed row: its axis label and its cells.</summary>
+public sealed class MapRow(string label, IReadOnlyList<MapCell> cells)
+{
+    public string Label { get; } = label;
+
+    public IReadOnlyList<MapCell> Cells { get; } = cells;
+}

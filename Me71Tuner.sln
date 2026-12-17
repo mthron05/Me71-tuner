@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{10693439-6904-4AB5-9916-8A6DC218579A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Me71Tuner.Core", "src\Me71Tuner.Core\Me71Tuner.Core.csproj", "{A9863D94-0AF5-409A-929A-6988396712F0}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{42B37678-7388-4955-9243-8716D8AA3727}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Me71Tuner.Core.Tests", "tests\Me71Tuner.Core.Tests\Me71Tuner.Core.Tests.csproj", "{A7C44A1B-D0E9-4634-83CD-37463B98AF36}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A9863D94-0AF5-409A-929A-6988396712F0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A9863D94-0AF5-409A-929A-6988396712F0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A9863D94-0AF5-409A-929A-6988396712F0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A9863D94-0AF5-409A-929A-6988396712F0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A7C44A1B-D0E9-4634-83CD-37463B98AF36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A7C44A1B-D0E9-4634-83CD-37463B98AF36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A7C44A1B-D0E9-4634-83CD-37463B98AF36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A7C44A1B-D0E9-4634-83CD-37463B98AF36}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{A9863D94-0AF5-409A-929A-6988396712F0} = {10693439-6904-4AB5-9916-8A6DC218579A}
+		{A7C44A1B-D0E9-4634-83CD-37463B98AF36} = {42B37678-7388-4955-9243-8716D8AA3727}
+	EndGlobalSection
+EndGlobal
