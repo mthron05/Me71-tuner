@@ -58,7 +58,14 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
      P/I/D per 250 rpm, and "Duty that held boost" shows the duty the car actually used to hold each boost
      level. The PID gain maps (LDRQ0DY, LDRQ1DY, KFLDRQ2, LDRQ0S, LDRQ1ST, UMDYLDR) are in the Boost control
      group, and "Scale map by %" changes a whole map (such as a gain) by the percentage you enter.
-8. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
+8. **Flash ECU**: reads and writes the ECU with NefMoto's open-source command-line flasher, `ecuflash`
+   (GPL-3.0, [NefMoto/NefMotoOpenSource](https://github.com/NefMoto/NefMotoOpenSource), commit `cf72e23`). It is
+   built by CI from that commit and shipped in the `flasher` folder next to the app as a separate program; none of
+   its code is compiled into this app. Read ECU info, read/clear fault codes, read the ECU to a file, and write
+   any 1 MB file you choose (changed sectors only, or the whole flash; ecuflash verifies the write). A backup
+   read is offered but not required. Before writing, the app checks the file's size and ID and runs ME7Sum,
+   and shows any problems for you to decide on.
+9. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
 
 ## Setup
 

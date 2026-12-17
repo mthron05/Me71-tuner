@@ -190,3 +190,25 @@ public class BoostAnalyzerTests
         Assert.True(double.IsNaN(report.Pulls[0].MaxDutyPercent));
     }
 }
+
+public class EcuFlashTests
+{
+    [Fact]
+    public void BuildsEcuflashCommandLines()
+    {
+        var c = new Me71Tuner.Core.Flashing.FlashConnection(SlowInit: true, UsbIndex: 1);
+        Assert.Equal(["--slow", "--usb", "1", "kwp", "info"], Me71Tuner.Core.Flashing.EcuFlash.InfoArgs(c));
+        Assert.Equal(["-f", "kwp", "write", "diff", "--layout", "29F800BB", "t.bin"],
+            Me71Tuner.Core.Flashing.EcuFlash.WriteArgs(new(), "t.bin", diff: true));
+        Assert.Equal(["-f", "kwp", "read", "full", "--layout", "29F800BB", "b.bin"],
+            Me71Tuner.Core.Flashing.EcuFlash.ReadFullArgs(new(), "b.bin"));
+    }
+
+    [Fact]
+    public void ParsesProgressAndPartNumber()
+    {
+        Assert.Equal(42, Me71Tuner.Core.Flashing.EcuFlash.ParsePercent(" 42% "));
+        Assert.Null(Me71Tuner.Core.Flashing.EcuFlash.ParsePercent("Connecting..."));
+        Assert.Equal("8D0907551M", Me71Tuner.Core.Flashing.EcuFlash.FindPartNumber("VAG number: 8D0907551M  \nSW 0002"));
+    }
+}

@@ -9,7 +9,8 @@
                 <Separator />
                 <Button x:Name="SaveButton" Content="Save tuned file..." Click="Save_Click" IsEnabled="False"
                         ToolTip="Check safety, correct and verify checksums, then save as a new file" />
-                <Button Content="Open NefMoto" Click="OpenNefMoto_Click" ToolTip="Start the NefMoto flasher to write the saved file" />
+                <Button Content="Flash ECU..." Click="Flash_Click" ToolTip="Read or write the ECU with NefMoto's ecuflash, built into this app" />
+                <Button Content="Open NefMoto" Click="OpenNefMoto_Click" ToolTip="Start the separate NefMoto flasher program instead" />
                 <Separator />
                 <Button x:Name="ThrottleButton" Content="Throttle body resize..." Click="Throttle_Click" IsEnabled="False"
                         ToolTip="Rescale the throttle airflow maps for a different throttle bore" />

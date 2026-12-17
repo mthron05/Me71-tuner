@@ -16,13 +16,32 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      # NefMoto's open-source command-line flasher (GPL-3.0), built from a pinned commit and shipped next to
+      # the app as a separate program in publish/flasher.
+      - uses: actions/checkout@v4
+        with:
+          repository: NefMoto/NefMotoOpenSource
+          ref: cf72e23da9085fd264b850b40200ddae3e782ee1
+          path: nefmoto
 
       - name: Test
         run: dotnet test tests/Me71Tuner.Core.Tests -c Release
 
       - name: Publish Windows app
         run: dotnet publish src/Me71Tuner.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - name: Build NefMoto ecuflash
+        shell: pwsh
+        run: |
+          dotnet publish nefmoto/ecuflash/ecuflash.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/flasher
+          Copy-Item nefmoto/LICENSE.txt publish/flasher/LICENSE-NefMoto-GPL3.txt
+          "ecuflash is NefMoto's open-source flasher, GPL-3.0. Source: https://github.com/NefMoto/NefMotoOpenSource/tree/cf72e23da9085fd264b850b40200ddae3e782ee1" | Out-File publish/flasher/SOURCE.txt
+          if (-not (Test-Path publish/flasher/ecuflash.exe)) { throw "ecuflash.exe missing" }
+          Get-ChildItem -Recurse publish/flasher | Select-Object FullName, Length
 
       - uses: actions/upload-artifact@v4
         with:
@@ -38,4 +57,4 @@ jobs:
         run: |
           $tag = "build-${{ github.run_number }}"
           Compress-Archive -Path publish/* -DestinationPath Me71Tuner-win-x64.zip
-          gh release create $tag publish/Me71Tuner.exe Me71Tuner-win-x64.zip --prerelease --target ${{ github.sha }} --title "Me71Tuner build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Not tested in a car. Keep a full ECU backup before flashing anything."
+          gh release create $tag Me71Tuner-win-x64.zip --prerelease --target ${{ github.sha }} --title "Me71Tuner build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Unzip the whole folder: Me71Tuner.exe plus the flasher folder (NefMoto ecuflash, GPL-3.0). Not tested in a car."

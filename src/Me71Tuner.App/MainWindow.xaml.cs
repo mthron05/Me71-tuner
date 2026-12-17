@@ -816,6 +816,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void Flash_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new FlashWindow(_settings, _lastSavedPath, () => Me7Sum()) { Owner = this };
+        window.ShowDialog();
+    }
+
     private void OpenNefMoto_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(_settings.NefMotoPath) || !File.Exists(_settings.NefMotoPath))
