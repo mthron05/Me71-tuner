@@ -1,0 +1,125 @@
+using Me71Tuner.Core.Logging;
+using Me71Tuner.Core.Tuning;
+using Me71Tuner.Core.Xdf;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Me71Tuner.Core.Tests;
+
+public class LogFileTests
+{
+    [Fact]
+    public void ReadsMe7LoggerStyleCsv()
+    {
+        string[] lines =
+        [
+            "Log started at: 17.12.2026 10:00:00",
+            "",
+            "TimeStamp, nmot_w, rl_w, wkr_x_0",
+            "TimeStamp, EngineSpeed, EngineLoad, IgnitionRetardCyl1",
+            "s, 1/min, %, grad KW",
+            "0.000, 800, 20.5, 0.00",
+            "0.050, 4000, 150.25, 2.25",
+        ];
+        var log = LogFile.Parse(lines);
+        Assert.Equal(2, log.Samples.Count);
+        Assert.Equal(1, log.IndexOf("nmot_w"));
+        Assert.Equal(1, log.IndexOf("EngineSpeed"));
+        Assert.Equal(150.25, log.Samples[1][log.IndexOf("rl_w")]);
+        Assert.Equal([3], log.IndexesStartingWith("wkr_x"));
+    }
+
+    [Fact]
+    public void ReadsPlainCsvWithUnitsRow()
+    {
+        var log = LogFile.Parse(["time;nmot_w;AFR_lambda", "s;1/min;-", "0;3000;0.82", "0.1;3100;0.81"]);
+        Assert.Equal(2, log.Samples.Count);
+        Assert.Equal(2, log.IndexOf("AFR_lambda"));
+        Assert.Equal(0.81, log.Samples[1][2]);
+    }
+
+    [Fact]
+    public void RejectsFilesWithoutNumbers() =>
+        Assert.Throws<InvalidDataException>(() => LogFile.Parse(["hello", "world"]));
+
+    [Fact]
+    public void LoggerConfigTurnsOnWantedVariablesOnly()
+    {
+        string[] template =
+        [
+            "[Configuration]",
+            "SamplesPerSecond   = 20",
+            "[Log Variables]",
+            ";nmot_w   {EngineSpeed}",
+            ";wkr_x_0  {IgnitionRetardCyl1}",
+            ";wkr_x_1  {IgnitionRetardCyl2}",
+            ";tmot     {CoolantTemperature}",
+        ];
+        var result = LoggerConfig.EnableVariables(template, ["nmot_w", "wkr_x", "rl_w"], samplesPerSecond: 50);
+        Assert.Equal("SamplesPerSecond = 50", result.Lines[1]);
+        Assert.Equal("nmot_w   {EngineSpeed}", result.Lines[3]);
+        Assert.StartsWith("wkr_x_1", result.Lines[5]);
+        Assert.StartsWith(";tmot", result.Lines[6]);
+        Assert.Equal(["rl_w"], result.NotInTemplate);
+        Assert.Equal(3, result.Enabled.Count);
+    }
+}
+
+public class LogAnalyzerRealFileTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void SuggestsTimingAndMafChangesFromSyntheticLog()
+    {
+        var bin = Environment.GetEnvironmentVariable("ME71_STOCK_BIN");
+        var xdf = Environment.GetEnvironmentVariable("ME71_XDF");
+        if (!File.Exists(bin) || !File.Exists(xdf))
+        {
+            return;
+        }
+        var session = TuneSession.Open(bin!, XdfParser.Load(xdf!));
+        var rpmAxis = session.YAxis("KFZW");
+        var loadAxis = session.XAxis("KFZW");
+        var mlhfmVolts = session.XAxis("MLHFM").Count > 1 ? session.XAxis("MLHFM") : session.YAxis("MLHFM");
+        output.WriteLine($"KFZW rpm {rpmAxis[0]}..{rpmAxis[^1]}, load {loadAxis[0]}..{loadAxis[^1]}; MLHFM {mlhfmVolts.Count} points {mlhfmVolts[0]:0.###}..{mlhfmVolts[^1]:0.###} V");
+
+        var lines = new List<string> { "TimeStamp, nmot_w, rl_w, wped_w, wkr_x_0, wkr_x_1, uhfm_w, fr_w, fra_w, B_lr, ti_b1, pvdks_w, pssol_w" };
+        var t = 0.0;
+        // Part throttle, closed loop, trims adding 6% between 2.00 and 2.10 V.
+        for (var i = 0; i < 40; i++, t += 0.05)
+        {
+            lines.Add(FormattableString.Invariant($"{t:0.000}, 2500, 60, 30, 0, 0, {2.0 + (i % 10) * 0.009:0.000}, 1.04, 1.02, 1, 3.0, 1100, 1100"));
+        }
+        // A pull with knock near 4000 rpm and the highest load point.
+        var knockRpm = rpmAxis.OrderBy(r => Math.Abs(r - 4000)).First();
+        for (var i = 0; i < 5; i++, t += 0.05)
+        {
+            lines.Add(FormattableString.Invariant($"{t:0.000}, {knockRpm}, {loadAxis[^1]}, 100, 2.25, 0.75, 4.2, 1.0, 1.0, 0, 18.0, 2350, 2200"));
+        }
+        var report = LogAnalyzer.Analyze(session, [LogFile.Parse(lines)]);
+        foreach (var f in report.Findings)
+        {
+            output.WriteLine($"{f.Severity} {f.Topic}: {f.Text}");
+        }
+
+        var row = rpmAxis.ToList().IndexOf(knockRpm);
+        var col = loadAxis.Count - 1;
+        var kfzw = report.Edits.Single(e => e.Map == "KFZW");
+        Assert.Equal((row, col), (kfzw.Row, kfzw.Col));
+        Assert.Equal(-2.25, kfzw.Change, 3);
+        Assert.Contains(report.Edits, e => e.Map == "KFZW2");
+
+        var maf = report.Edits.Where(e => e.Map == "MLHFM").ToList();
+        Assert.NotEmpty(maf);
+        Assert.All(maf.Where(e => e.Samples > 0), e => Assert.InRange(e.Suggested / e.Current, 1.06, 1.065));
+        Assert.All(maf.Where(e => e.Samples == 0), e => Assert.InRange(e.Suggested / e.Current, 1.0, 1.06));
+        Assert.Contains(report.Findings, f => f.Topic == "Boost" && f.Severity == LogSeverity.Warning);
+        Assert.Contains(report.Findings, f => f.Topic == "Injectors");
+
+        // Applying the suggestions gives a file the safety checks still accept (apart from warnings).
+        foreach (var e in report.Edits)
+        {
+            session.SetValue(e.Map, e.Row, e.Col, e.Suggested);
+        }
+        Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Severity == Severity.Error);
+    }
+}

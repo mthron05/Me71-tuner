@@ -114,6 +114,7 @@ public partial class MainWindow : Window
         SaveProfileButton.IsEnabled = _session is not null;
         LoadProfileButton.IsEnabled = _session is not null;
         CompareProfileButton.IsEnabled = _session is not null;
+        LogsButton.IsEnabled = _session is not null;
         LaunchButton.Content = _session?.AlNlsAddedThisSession == true ? "Remove 2-step / no-lift shift" : "Install 2-step / no-lift shift...";
         SyncPatchCombos();
     }
@@ -429,6 +430,21 @@ public partial class MainWindow : Window
             text += $"\n\nMAP sensor: {profile.MapSensor} in the profile, {_session.MapSensor} now.";
         }
         MessageBox.Show(this, text, "Compare with profile", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void Logs_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var window = new LogWindow(_session, _settings, () =>
+        {
+            AfterPatchChange();
+            ShowMap(_selectedMap);
+        })
+        { Owner = this };
+        window.ShowDialog();
     }
 
     private void AfterPatchChange()

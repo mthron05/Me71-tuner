@@ -45,7 +45,14 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
      go above 191% load. The new axis starts as a copy of stock and shows up as "KFZW load axis" under Timing.
    - Both patches are only installed when the code bytes match stock 0002 exactly, are saved in profiles, and
      haven't been tested on a running car by this project.
-7. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
+7. **Logs and suggestions**: start ME7Logger (free, by setzi62; you download it) from the app, or load its CSV
+   logs. "Prepare logger config" turns on the variables the analysis needs in the template ME7Info makes for
+   your file. The analysis reports knock retard, boost vs request, load vs request, injector duty and intake
+   temps, and works out cell-by-cell suggestions from what was logged: timing pulled from KFZW/KFZW2 cells
+   where knock retard showed up (by the amount the ECU already pulled), and MLHFM scaled by part-throttle fuel
+   trims or, if you pick a wideband column, by wideband vs target at full throttle. Nothing is written until
+   you tick suggestions and press Apply, and the safety checks still run before saving.
+8. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
 
 ## Setup
 

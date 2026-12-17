@@ -10,6 +10,14 @@ public sealed class AppSettings
 
     public string? NefMotoPath { get; set; }
 
+    public string? Me7LoggerPath { get; set; }
+
+    /// <summary>The ME7Logger log config (.cfg) last prepared or used.</summary>
+    public string? LoggerConfigPath { get; set; }
+
+    /// <summary>Connection options for ME7Logger, e.g. "-p COM3" or "-f".</summary>
+    public string? LoggerPortArgs { get; set; }
+
     public string? LastStockPath { get; set; }
 
     public string? LastXdfPath { get; set; }
