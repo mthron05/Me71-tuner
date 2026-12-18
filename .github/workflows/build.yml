@@ -28,6 +28,15 @@ jobs:
           ref: cf72e23da9085fd264b850b40200ddae3e782ee1
           path: nefmoto
 
+      # ME7Sum checksum tool (BSD), built from a pinned commit with MSVC and shipped in publish/tools,
+      # so checksums work without a separate download.
+      - uses: actions/checkout@v4
+        with:
+          repository: nyetwurk/ME7Sum
+          ref: 7dd221cc358b71ad7624cf7020408ea550543a61
+          path: me7sum
+          fetch-depth: 0
+
       - name: Test
         run: dotnet test tests/Me71Tuner.Core.Tests -c Release
 
@@ -43,6 +52,23 @@ jobs:
           if (-not (Test-Path publish/flasher/ecuflash.exe)) { throw "ecuflash.exe missing" }
           Get-ChildItem -Recurse publish/flasher | Select-Object FullName, Length
 
+      - name: Build ME7Sum
+        shell: cmd
+        working-directory: me7sum
+        run: call build.cmd
+
+      - name: Bundle ME7Sum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force publish/tools | Out-Null
+          Copy-Item me7sum/build/msvc/me7sum.exe publish/tools/
+          Copy-Item me7sum/README.md publish/tools/ME7Sum-README.md
+          "me7sum.exe is ME7Sum (BSD license, see ME7Sum-README.md). Source: https://github.com/nyetwurk/ME7Sum/tree/7dd221cc358b71ad7624cf7020408ea550543a61" | Out-File publish/tools/SOURCE.txt
+          # Smoke test: the stock-style check must run (exit 0 or 1), not crash.
+          & publish/tools/me7sum.exe -V
+          if ($LASTEXITCODE -gt 1) { throw "me7sum.exe did not run" }
+          Get-ChildItem publish/tools | Select-Object Name, Length
+
       - uses: actions/upload-artifact@v4
         with:
           name: Me71Tuner-win-x64
@@ -57,4 +83,4 @@ jobs:
         run: |
           $tag = "build-${{ github.run_number }}"
           Compress-Archive -Path publish/* -DestinationPath Me71Tuner-win-x64.zip
-          gh release create $tag Me71Tuner-win-x64.zip --prerelease --target ${{ github.sha }} --title "Me71Tuner build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Unzip the whole folder: Me71Tuner.exe plus the flasher folder (NefMoto ecuflash, GPL-3.0). Not tested in a car."
+          gh release create $tag Me71Tuner-win-x64.zip --prerelease --target ${{ github.sha }} --title "Me71Tuner build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Unzip the whole folder: Me71Tuner.exe plus the flasher folder (NefMoto ecuflash, GPL-3.0) and the tools folder (ME7Sum checksums, BSD). Not tested in a car."

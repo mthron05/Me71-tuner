@@ -50,7 +50,7 @@
                 <CheckBox x:Name="MirrorCams" Content="Mirror KFZW/KFZW2 edits" IsChecked="False" VerticalAlignment="Center" Margin="8,0,0,0"
                           ToolTip="Apply the same change to the other cam-state map (KFZW and KFZW2, KFZWOP and KFZWOP2)" />
                 <Separator />
-                <Button Content="Set ME7Sum location..." Click="SetMe7Sum_Click" />
+                <Button Content="Set ME7Sum location..." Click="SetMe7Sum_Click" ToolTip="Only needed if the built-in checksum tool (tools\me7sum.exe) is missing" />
                 <Button Content="Set NefMoto location..." Click="SetNefMoto_Click" />
             </ToolBar>
         </ToolBarTray>

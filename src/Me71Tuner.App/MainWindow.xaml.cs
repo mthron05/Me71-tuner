@@ -880,15 +880,26 @@ public partial class MainWindow : Window
         }
     }
 
-    private Me7SumTool? Me7Sum() =>
-        !string.IsNullOrEmpty(_settings.Me7SumPath) && File.Exists(_settings.Me7SumPath) ? new Me7SumTool(_settings.Me7SumPath) : null;
+    // ME7Sum ships with the app in tools/me7sum.exe (built by CI from nyetwurk/ME7Sum, BSD). A location set by the
+    // user is only used when the bundled copy is missing.
+    private static string BundledMe7SumPath => Path.Combine(AppContext.BaseDirectory, "tools", "me7sum.exe");
+
+    private Me7SumTool? Me7Sum()
+    {
+        if (File.Exists(BundledMe7SumPath))
+        {
+            return new Me7SumTool(BundledMe7SumPath);
+        }
+
+        return !string.IsNullOrEmpty(_settings.Me7SumPath) && File.Exists(_settings.Me7SumPath) ? new Me7SumTool(_settings.Me7SumPath) : null;
+    }
 
     private void UpdateChecksumStatus()
     {
         ChecksumStatus.Text = Me7Sum() is null
-            ? "ME7Sum not set: saving is disabled until you set its location."
+            ? "Checksum tool missing (tools\\me7sum.exe): saving is disabled. Re-extract the whole zip, or set ME7Sum's location."
             : _session is null
-                ? "ME7Sum ready."
+                ? (File.Exists(BundledMe7SumPath) ? "Checksums: built-in ME7Sum ready." : "ME7Sum ready.")
                 : _stockChecksumsVerified ? "Stock checksums verified." : "Stock checksums not checked yet: re-open the file.";
     }
 

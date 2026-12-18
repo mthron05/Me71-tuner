@@ -73,8 +73,9 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 
 1. Download the latest build from this repository's **Actions** tab (artifact `Me71Tuner-win-x64`), or build
    it yourself with the .NET 8 SDK on Windows: `dotnet publish src/Me71Tuner.App -c Release -r win-x64`.
-2. Download **ME7Sum** for Windows from its [releases page](https://github.com/nyetlabs/ME7Sum/releases/latest)
-   and set its location in the app (toolbar: *Set ME7Sum location*). Saving is disabled until this is set.
+2. Checksums are built in: **ME7Sum** (BSD, [nyetwurk/ME7Sum](https://github.com/nyetwurk/ME7Sum), commit `7dd221c`)
+   is built by CI and shipped in the `tools` folder next to the app, and the app uses it automatically. Keep the
+   zip's folders together. *Set ME7Sum location* is only a fallback if `tools\me7sum.exe` is missing.
 3. Install the **NefMoto ECU Flasher** and set its location (toolbar: *Set NefMoto location*).
 4. Get the stock file and definition for your software version. S4wiki hosts both:
    [stock files](https://files.s4wiki.com/stock/) and [definitions](https://files.s4wiki.com/defs/).
