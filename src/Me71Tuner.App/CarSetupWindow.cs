@@ -18,6 +18,8 @@ public sealed class CarSetupWindow : Window
     private readonly TextBox _rated = Box();
     private readonly TextBox _fuel = Box();
     private readonly TextBox _multiplier = Box(text: "1");
+    private readonly CheckBox _e85 = Check("E85 (KRKTE x gasoline stoich ÷ E85 stoich)");
+    private readonly TextBox _e85Stoich = Box();
     private readonly ComboBox _mafType = Combo("Unchanged", "Hitachi (MLOFS 0)", "Bosch (MLOFS 200 kg/h)");
     private readonly TextBox _mafOffset = Box();
     private readonly TextBox _mafOld = Box();
@@ -52,7 +54,8 @@ public sealed class CarSetupWindow : Window
         panel.Children.Add(Row("Setup name", _name));
 
         panel.Children.Add(Group("Injectors (sets KRKTE)",
-            Row("Flow (cc/min)", _flow), Row("Flow rated at (bar)", _rated), Row("Your fuel pressure (bar)", _fuel), Row("Multiplier", _multiplier)));
+            Row("Flow (cc/min)", _flow), Row("Flow rated at (bar)", _rated), Row("Your fuel pressure (bar)", _fuel), Row("Multiplier", _multiplier),
+            _e85, Row("E85 stoich AFR (empty = 9.8)", _e85Stoich)));
         panel.Children.Add(Group("MAF",
             Row("Sensor type", _mafType), Row("MLOFS (kg/h, empty = typical)", _mafOffset),
             Row("Old housing inside diameter (mm)", _mafOld), Row("New housing inside diameter (mm)", _mafNew)));
@@ -92,6 +95,8 @@ public sealed class CarSetupWindow : Window
         InjectorRatedBar = Num(_rated),
         FuelPressureBar = Num(_fuel),
         InjectorMultiplier = Num(_multiplier) ?? 1,
+        E85 = _e85.IsChecked == true,
+        E85Stoich = Num(_e85Stoich),
         MafSensor = _mafType.SelectedIndex switch { 1 => MafSensorType.Hitachi, 2 => MafSensorType.Bosch, _ => null },
         MafOffset = Num(_mafOffset),
         MafOldDiameterMm = Num(_mafOld),
@@ -118,6 +123,8 @@ public sealed class CarSetupWindow : Window
         Set(_rated, s.InjectorRatedBar);
         Set(_fuel, s.FuelPressureBar);
         Set(_multiplier, s.InjectorMultiplier);
+        _e85.IsChecked = s.E85;
+        Set(_e85Stoich, s.E85Stoich);
         _mafType.SelectedIndex = s.MafSensor switch { MafSensorType.Hitachi => 1, MafSensorType.Bosch => 2, _ => 0 };
         Set(_mafOffset, s.MafOffset);
         Set(_mafOld, s.MafOldDiameterMm);

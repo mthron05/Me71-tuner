@@ -7,6 +7,15 @@ namespace Me71Tuner.Core.Tests;
 public class CarSetupTests
 {
     [Fact]
+    public void E85ScalesKrkteByTheStoichRatio()
+    {
+        Assert.Equal(1.5, InjectorMath.FuelFactor(InjectorMath.E85Stoich), 6);
+        Assert.Equal(InjectorMath.Krkte(1000, 3, 4) * 1.5, InjectorMath.Krkte(1000, 3, 4, 1, InjectorMath.FuelFactor(9.8)), 9);
+        Assert.Throws<ArgumentOutOfRangeException>(() => InjectorMath.FuelFactor(20));
+        Assert.NotEmpty(new CarSetup { E85 = true, E85Stoich = 0 }.Validate());
+    }
+
+    [Fact]
     public void ValidatesHalfFilledSections()
     {
         Assert.Empty(new CarSetup().Validate());

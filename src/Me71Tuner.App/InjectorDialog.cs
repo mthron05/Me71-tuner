@@ -12,6 +12,8 @@ public sealed class InjectorDialog : Window
     private readonly TextBox _rated = Box("");
     private readonly TextBox _fuel = Box("");
     private readonly TextBox _multiplier = Box("1.00");
+    private readonly CheckBox _e85 = new() { Content = "E85", Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBox _stoich = Box(InjectorMath.E85Stoich.ToString("0.0", CultureInfo.CurrentCulture));
     private readonly TextBlock _result = new() { Margin = new Thickness(0, 12, 0, 0), FontWeight = FontWeights.SemiBold };
     private readonly Button _apply = new() { Content = "Write KRKTE", IsDefault = true, IsEnabled = false, Padding = new Thickness(12, 2, 12, 2) };
 
@@ -35,10 +37,26 @@ public sealed class InjectorDialog : Window
         panel.Children.Add(Row("Rated at (bar):", _rated));
         panel.Children.Add(Row("Your fuel pressure (bar):", _fuel));
         panel.Children.Add(Row("Multiplier:", _multiplier));
+        panel.Children.Add(_e85);
+        panel.Children.Add(Row("E85 stoichiometric AFR:", _stoich));
+        panel.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 0),
+            Text = $"E85 needs more fuel for the same air: KRKTE is multiplied by {InjectorMath.GasolineStoich} ÷ the E85 stoich "
+                + $"({InjectorMath.GasolineStoich} ÷ {InjectorMath.E85Stoich} = {InjectorMath.FuelFactor(InjectorMath.E85Stoich):0.##}). "
+                + "Pump E85 varies (roughly 9 to 11 stoich), so set yours if you know its ethanol content, and check fueling with a wideband.",
+        });
+        _stoich.IsEnabled = false;
+        _e85.Click += (_, _) =>
+        {
+            _stoich.IsEnabled = _e85.IsChecked == true;
+            Recalculate();
+        };
         panel.Children.Add(new TextBlock { Text = $"Current KRKTE: {currentKrkte:0.#####} ms/%", Margin = new Thickness(0, 8, 0, 0) });
         panel.Children.Add(_result);
 
-        foreach (var box in new[] { _flow, _rated, _fuel, _multiplier })
+        foreach (var box in new[] { _flow, _rated, _fuel, _multiplier, _stoich })
         {
             box.TextChanged += (_, _) => Recalculate();
         }
@@ -60,9 +78,20 @@ public sealed class InjectorDialog : Window
             _result.Text = "Enter all four values.";
             return;
         }
-        Krkte = InjectorMath.Krkte(flow, rated, fuel, multiplier);
+        var fuelFactor = 1.0;
+        if (_e85.IsChecked == true)
+        {
+            if (!Read(_stoich, out var stoich) || stoich <= 0 || stoich > InjectorMath.GasolineStoich)
+            {
+                _result.Text = $"Enter an E85 stoichiometric AFR between 0 and {InjectorMath.GasolineStoich}.";
+                return;
+            }
+            fuelFactor = InjectorMath.FuelFactor(stoich);
+        }
+        Krkte = InjectorMath.Krkte(flow, rated, fuel, multiplier, fuelFactor);
         var effective = InjectorMath.FlowAtPressure(flow, rated, fuel);
-        _result.Text = $"Flow at {fuel:0.##} bar: {effective:0} cc/min.  KRKTE: {Krkte:0.#####} ms/%";
+        _result.Text = $"Flow at {fuel:0.##} bar: {effective:0} cc/min.  KRKTE: {Krkte:0.#####} ms/%"
+            + (_e85.IsChecked == true ? $" (E85 x{fuelFactor:0.###})" : "");
         _apply.IsEnabled = true;
     }
 

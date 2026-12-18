@@ -33,7 +33,8 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
    - *Throttle body resize*: enter stock and new bore; KFMSNWDK is scaled by the bore-area ratio, KFWDKMSN is
      rebuilt as its inverse, and WDKUGDN moves to the angle that passes the same flow as stock did.
    - *Injector calculator*: enter flow, rated pressure, fuel pressure and an optional multiplier; it writes
-     KRKTE with S4wiki's formula for the 2.7T (32.9 / flow at your pressure).
+     KRKTE with S4wiki's formula for the 2.7T (32.9 / flow at your pressure), with an E85 tick box that multiplies it
+     by gasoline stoich ÷ E85 stoich (14.7 ÷ 9.8 = 1.5 by default; set your E85's stoich).
    - *Profiles*: save edits as named profiles (for example 91 and E85), load one onto the stock file, or compare.
    - *2-step / no-lift shift*: installs setzi62's launch control and no-lift-shift code for the M-box from the
      [S4wiki guide](https://files.s4wiki.com/docs/ME7.x_LC_NLS_rev003.pdf), only on a file whose ignition routine

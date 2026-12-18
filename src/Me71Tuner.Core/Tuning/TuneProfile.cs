@@ -216,17 +216,39 @@ public static class InjectorMath
     /// <summary>2.671 l / 6 cylinders x 74, per S4wiki: KRKTE [ms/%] = 32.9 / (flow in cc/min at your fuel pressure).</summary>
     public const double Krkte27TConstant = 74 * (2.671 / 6);
 
+    /// <summary>Stoichiometric air/fuel ratio of pump gasoline.</summary>
+    public const double GasolineStoich = 14.7;
+
+    /// <summary>Typical stoichiometric AFR of E85 (about 85% ethanol). Real pump E85 varies with season and region
+    /// (roughly 9 to 11 for 51-83% ethanol), so the calculator lets you change it.</summary>
+    public const double E85Stoich = 9.8;
+
+    /// <summary>How much more fuel mass a fuel needs than gasoline for the same air: gasoline stoich ÷ the fuel's stoich
+    /// (14.7 ÷ 9.8 = 1.5 for E85). KRKTE is multiplied by this.</summary>
+    public static double FuelFactor(double fuelStoich)
+    {
+        if (fuelStoich is <= 0 or > GasolineStoich)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fuelStoich), $"Stoichiometric AFR must be above 0 and at most {GasolineStoich}.");
+        }
+        return GasolineStoich / fuelStoich;
+    }
+
     /// <summary>Injector flow at a different pressure: scales with the square root of the pressure ratio.</summary>
     public static double FlowAtPressure(double ratedCcMin, double ratedBar, double actualBar) =>
         ratedCcMin * Math.Sqrt(actualBar / ratedBar);
 
     /// <summary>KRKTE for the 2.7T, times an optional multiplier you choose (1.0 = the formula as-is).</summary>
-    public static double Krkte(double ratedCcMin, double ratedBar, double actualBar, double multiplier = 1.0)
+    public static double Krkte(double ratedCcMin, double ratedBar, double actualBar, double multiplier = 1.0, double fuelFactor = 1.0)
     {
+        if (fuelFactor <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fuelFactor), "Fuel factor must be positive.");
+        }
         if (ratedCcMin <= 0 || ratedBar <= 0 || actualBar <= 0 || multiplier <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(ratedCcMin), "Flow, pressures and multiplier must all be positive.");
         }
-        return Krkte27TConstant / FlowAtPressure(ratedCcMin, ratedBar, actualBar) * multiplier;
+        return Krkte27TConstant / FlowAtPressure(ratedCcMin, ratedBar, actualBar) * multiplier * fuelFactor;
     }
 }
