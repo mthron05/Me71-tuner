@@ -33,15 +33,24 @@ public partial class MainWindow
         return dir;
     }
 
+    /// <summary>Set by the CI smoke test: don't reopen projects or save settings.</summary>
+    public bool SmokeTest { get; init; }
+
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        if (_settings.ReopenLastProject && _settings.LastProjectPath is { } last && File.Exists(last))
+        if (!SmokeTest && _settings.ReopenLastProject && _settings.LastProjectPath is { } last && File.Exists(last))
         {
             await OpenProjectAsync(last);
         }
     }
 
-    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e) => SaveProject(quiet: true);
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!SmokeTest)
+        {
+            SaveProject(quiet: true);
+        }
+    }
 
     /// <summary>Called after anything changes the tune or a remembered setting.</summary>
     private void MarkProjectDirty()

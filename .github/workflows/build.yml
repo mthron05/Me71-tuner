@@ -43,6 +43,15 @@ jobs:
       - name: Publish Windows app
         run: dotnet publish src/Me71Tuner.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 
+      - name: Smoke test (app starts and renders with the theme)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/Kennfeld.exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardError smoke-err.txt
+          $null = $p.Handle
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "Kennfeld.exe did not finish its smoke test" }
+          Get-Content smoke-err.txt -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Kennfeld.exe smoke test failed with exit code $($p.ExitCode)" }
+
       - name: Build NefMoto ecuflash
         shell: pwsh
         run: |

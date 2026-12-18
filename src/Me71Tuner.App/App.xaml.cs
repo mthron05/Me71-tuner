@@ -15,6 +15,27 @@ public partial class App : Application
         // Implicit styles don't reach Window subclasses, so every window (main, tools, dialogs) gets the dark
         // background, text color and font here, plus a dark Windows title bar.
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler(OnWindowLoaded));
+        if (e.Args.Contains("--smoke-test"))
+        {
+            // CI check: the main window and a themed dialog must load and render, then the app exits 0.
+            DispatcherUnhandledException += (_, args) =>
+            {
+                Console.Error.WriteLine(args.Exception);
+                args.Handled = true;
+                Shutdown(1);
+            };
+            StartupUri = null;
+            base.OnStartup(e);
+            var main = new MainWindow { SmokeTest = true };
+            main.ContentRendered += (_, _) =>
+            {
+                var help = new HelpWindow("Smoke test", "Theme check") { Owner = main };
+                help.ContentRendered += (_, _) => Shutdown(0);
+                help.Show();
+            };
+            main.Show();
+            return;
+        }
         base.OnStartup(e);
     }
 

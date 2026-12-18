@@ -494,15 +494,8 @@
     </Style>
     <Style TargetType="ToolBar">
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToolBar">
-                    <Border Background="{StaticResource WindowBrush}" Padding="6,4">
-                        <ToolBarPanel x:Name="PART_ToolBarPanel" IsItemsHost="True" />
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Background" Value="{StaticResource WindowBrush}" />
+        <Setter Property="Padding" Value="6,4" />
     </Style>
     <Style TargetType="StatusBar">
         <Setter Property="Background" Value="{StaticResource WindowBrush}" />
