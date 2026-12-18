@@ -98,7 +98,9 @@ public partial class MainWindow : Window
         _session = session;
         _selectedMap = null;
         _lastSavedPath = null;
-        FileStatus.Text = $"{Path.GetFileName(session.StockPath)}  |  {session.Identification}  |  definition {session.Definition.Title}";
+        var missing = session.Maps.Count(m => !m.IsAvailable && m.Map.RequiredPatch == PatchKind.None);
+        FileStatus.Text = $"{Path.GetFileName(session.StockPath)}  |  {session.Identification}  |  definition {session.Definition.Title}"
+            + (missing > 0 ? $"  |  {missing} map(s) not in this definition (grey in the list)" : "");
         BuildTree();
         ShowMap(null);
         RefreshFindings();
@@ -118,6 +120,105 @@ public partial class MainWindow : Window
         PidButton.IsEnabled = _session is not null;
         LaunchButton.Content = _session?.AlNlsAddedThisSession == true ? "Remove 2-step / no-lift shift" : "Install 2-step / no-lift shift...";
         SyncPatchCombos();
+        SyncDeletes();
+    }
+
+    private void SyncDeletes()
+    {
+        foreach (var (box, delete) in DeleteBoxes())
+        {
+            var problem = _session is null ? null : HardwareDeletes.Problem(_session, delete);
+            box.IsEnabled = _session is not null && problem is null;
+            box.IsChecked = _session is not null && problem is null && HardwareDeletes.IsOn(_session, delete);
+            if (problem is not null)
+            {
+                box.ToolTip = "Not available with this definition: " + problem;
+            }
+        }
+    }
+
+    private (CheckBox Box, HardwareDelete Delete)[] DeleteBoxes() =>
+        [(EgtDelete, HardwareDelete.EgtSensors), (N249Delete, HardwareDelete.N249)];
+
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var (box, delete) = DeleteBoxes().First(d => ReferenceEquals(d.Box, sender));
+        var on = box.IsChecked == true;
+        if (on)
+        {
+            var text = delete switch
+            {
+                HardwareDelete.EgtSensors =>
+                    "This sets CDATS = 0 and CDATR = 0 (no EGT sensor or EGT regulation fault codes) and CATR = 0 " +
+                    "(closed-loop EGT regulation off).\n\nThe ECU's modelled exhaust temperature and its component-protection " +
+                    "enrichment are not changed. With the sensors gone, check your logged fueling at high load.\n\nTurn it on?",
+                _ =>
+                    "This sets N249's two bits in ESKONF (byte 5) to 11, which tells the ECU the output stage isn't fitted, " +
+                    "so it stops driving and diagnosing the valve.\n\nOnly do this if the valve is really removed or unplugged. Turn it on?",
+            };
+            if (MessageBox.Show(this, text, HardwareDeletes.DisplayName(delete), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                box.IsChecked = false;
+                return;
+            }
+        }
+        HardwareDeletes.Set(_session, delete, on);
+        AfterPatchChange();
+        ShowMap(_selectedMap);
+    }
+
+    private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control)
+        {
+            return;
+        }
+        if (e.Key == System.Windows.Input.Key.O)
+        {
+            e.Handled = true;
+            OpenStock_Click(this, new RoutedEventArgs());
+        }
+        else if (e.Key == System.Windows.Input.Key.S && SaveButton.IsEnabled)
+        {
+            e.Handled = true;
+            Save_Click(this, new RoutedEventArgs());
+        }
+    }
+
+    private void MapSearch_Changed(object sender, TextChangedEventArgs e) => ApplyMapFilter();
+
+    /// <summary>Hides maps whose name, purpose and group don't contain the search text; groups with no match are hidden too.</summary>
+    private void ApplyMapFilter()
+    {
+        var query = MapSearch.Text.Trim();
+        foreach (TreeViewItem group in MapTree.Items)
+        {
+            var groupName = group.Header as string ?? "";
+            var anyVisible = false;
+            foreach (TreeViewItem item in group.Items)
+            {
+                var map = _session?.Get((string)item.Tag);
+                var visible = query.Length == 0 || map is null
+                    || map.Map.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || map.Map.Purpose.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || map.Map.ChangeWhen.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || groupName.Contains(query, StringComparison.OrdinalIgnoreCase);
+                item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                anyVisible |= visible;
+            }
+            group.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (query.Length > 0 && anyVisible)
+            {
+                group.IsExpanded = true;
+            }
+        }
     }
 
     /// <summary>Shows the session's sensor and load-axis state in the dropdowns without triggering their handlers.</summary>
@@ -478,7 +579,12 @@ public partial class MainWindow : Window
         }
         foreach (var group in _session.Maps.GroupBy(m => m.Map.Group))
         {
-            var groupItem = new TreeViewItem { Header = EssentialMaps.DisplayName(group.Key), IsExpanded = true, FontWeight = FontWeights.SemiBold };
+            var groupItem = new TreeViewItem
+            {
+                Header = EssentialMaps.DisplayName(group.Key),
+                IsExpanded = true,
+                FontWeight = FontWeights.SemiBold,
+            };
             foreach (var map in group)
             {
                 groupItem.Items.Add(new TreeViewItem
@@ -492,6 +598,7 @@ public partial class MainWindow : Window
             }
             MapTree.Items.Add(groupItem);
         }
+        ApplyMapFilter();
     }
 
     private string TreeLabel(ResolvedMap map)

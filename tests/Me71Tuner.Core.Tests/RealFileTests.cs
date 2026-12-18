@@ -218,6 +218,41 @@ public class RealFileTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void HardwareDeletesChangeOnlyTheirOwnBytesAndTurnBackOff()
+    {
+        if (Paths() is not { } paths)
+        {
+            output.WriteLine("ME71_STOCK_BIN / ME71_XDF not set; skipped.");
+            return;
+        }
+
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        var stock = session.Working.Bytes.ToArray();
+
+        foreach (var delete in Enum.GetValues<HardwareDelete>())
+        {
+            Assert.Null(HardwareDeletes.Problem(session, delete));
+            Assert.False(HardwareDeletes.IsOn(session, delete));
+        }
+
+        HardwareDeletes.Set(session, HardwareDelete.N249, true);
+        var eskonf = session.Get("ESKONF").Table!.Data.Address;
+        var after = session.Working.Bytes.ToArray();
+        var changed = Enumerable.Range(0, stock.Length).Where(i => stock[i] != after[i]).ToList();
+        Assert.Equal([eskonf + HardwareDeletes.N249Byte], changed);
+        Assert.Equal(stock[eskonf + 5] | 0x30, after[eskonf + 5]);
+
+        HardwareDeletes.Set(session, HardwareDelete.EgtSensors, true);
+        Assert.True(HardwareDeletes.IsOn(session, HardwareDelete.EgtSensors));
+        Assert.Equal(["CATR", "CDATR", "CDATS", "ESKONF"], session.Changes().Select(c => c.Name).Order().ToArray());
+        Assert.False(session.HasChangesOutsideEssentialMaps());
+
+        HardwareDeletes.Set(session, HardwareDelete.N249, false);
+        HardwareDeletes.Set(session, HardwareDelete.EgtSensors, false);
+        Assert.Equal(stock, session.Working.Bytes.ToArray());
+    }
+
+    [Fact]
     public void LoadAxisPatchKeepsTimingAndAllowsLoadAbove191()
     {
         if (Paths() is not { } paths)

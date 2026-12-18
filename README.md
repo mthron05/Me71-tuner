@@ -68,6 +68,20 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
    not required. Before writing, the app checks the file's size and ID and runs ME7Sum,
    and shows any problems for you to decide on.
 9. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
+10. **Sensor and valve deletes** (Car setup panel): *EGT sensors removed* sets CDATS = 0, CDATR = 0 and
+    CATR = 0 (EGT sensor/regulation diagnosis and closed-loop EGT regulation off; modelled EGT protection is
+    unchanged). *N249 diverter valve removed* sets N249's two bits in ESKONF byte 5 to 11 ("not fitted").
+    Both are ordinary map edits: they show in the map list, are saved in profiles and can be turned back off.
+    EVAP/N80 deletes are not offered.
+
+## Layout
+
+- **Menu bar**: File (open, save, profiles), ECU (flash), Logging (logs, PID helper), Tools (2-step, throttle
+  body, injectors, scale/revert map), Settings (linked maps, KFZW mirroring, tool locations).
+- **Toolbar**: the everyday buttons: open, save, flash, logs, PID helper, profiles.
+- **Car setup panel** (left): MAP sensor, load axis, sensor/valve deletes, tool buttons and the linked-map switches.
+- **Find map** box above the map list filters by name or by what a map does (e.g. "boost", "injector").
+- Definitions that name LDRXN "LDRXN_1_A" (e.g. the 2019 community 8D0907551M XDF) are handled automatically.
 
 ## Setup
 

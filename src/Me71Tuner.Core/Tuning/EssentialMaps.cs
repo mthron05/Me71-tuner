@@ -12,6 +12,7 @@ public enum MapGroup
     SensorScaling,
     ThrottleBody,
     LaunchAndShift,
+    Deletes,
 }
 
 /// <summary>Code patches the app can add. Some maps only exist once their patch is in the file.</summary>
@@ -106,6 +107,11 @@ public static class EssentialMaps
         new("KFWDKPP", MapGroup.ThrottleBody, "Fallback throttle angle from load (limp mode)", "Rarely; only for limp-mode behavior"),
         new("WDKPMXN", MapGroup.ThrottleBody, "Maximum throttle angle for the load plausibility check", "EPC or plausibility faults after a swap"),
 
+        new("CDATS", MapGroup.Deletes, "EGT sensor diagnosis on/off (1 = on, 0 = off)", "EGT sensors removed (use Deletes in the Setup panel)"),
+        new("CDATR", MapGroup.Deletes, "EGT regulation diagnosis on/off (1 = on, 0 = off)", "EGT sensors removed (use Deletes in the Setup panel)"),
+        new("CATR", MapGroup.Deletes, "EGT closed-loop regulation configuration byte", "EGT sensors removed (use Deletes in the Setup panel)"),
+        new("ESKONF", MapGroup.Deletes, "Output stage configuration: 2 bits per valve/relay; 11 = not fitted", "A valve such as N249 removed (use Deletes in the Setup panel)"),
+
         new("LaunchRPM", MapGroup.LaunchAndShift, "2-step: rpm held while the clutch is down and the car is stopped", "Setting launch rpm", PatchKind.AlNls),
         new("SpeedThreshold", MapGroup.LaunchAndShift, "2-step only works below this road speed", "Setting launch rpm", PatchKind.AlNls),
         new("RPMThreshold", MapGroup.LaunchAndShift, "No-lift shift only works above this rpm", "Setting no-lift shift", PatchKind.AlNls),
@@ -162,6 +168,7 @@ public static class EssentialMaps
         MapGroup.SensorScaling => "Sensor scaling",
         MapGroup.ThrottleBody => "Throttle body",
         MapGroup.LaunchAndShift => "Launch and no-lift shift",
+        MapGroup.Deletes => "Sensor and valve deletes",
         _ => group.ToString(),
     };
 }

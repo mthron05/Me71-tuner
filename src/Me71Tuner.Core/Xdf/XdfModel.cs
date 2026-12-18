@@ -55,7 +55,30 @@ public sealed record XdfTable(
 
 public sealed record XdfDefinition(string Title, int BaseOffset, int ImageSize, IReadOnlyList<XdfTable> Tables)
 {
-    /// <summary>All entries with this exact title, in file order.</summary>
-    public IReadOnlyList<XdfTable> FindAll(string title) =>
-        Tables.Where(t => string.Equals(t.Title, title, StringComparison.Ordinal)).ToList();
+    /// <summary>
+    /// Other titles some definitions use for the same Bosch map. Older community XDFs (e.g. 8D0907551M-20190711)
+    /// call LDRXN "LDRXN_1_A". An alias is only used when the definition has no entry with the main title.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string[]> TitleAliases = new Dictionary<string, string[]>(StringComparer.Ordinal)
+    {
+        ["LDRXN"] = ["LDRXN_1_A"],
+    };
+
+    /// <summary>All entries with this exact title (or, if there are none, a known alias of it), in file order.</summary>
+    public IReadOnlyList<XdfTable> FindAll(string title)
+    {
+        var found = Tables.Where(t => string.Equals(t.Title, title, StringComparison.Ordinal)).ToList();
+        if (found.Count == 0 && TitleAliases.TryGetValue(title, out var aliases))
+        {
+            foreach (var alias in aliases)
+            {
+                found = Tables.Where(t => string.Equals(t.Title, alias, StringComparison.Ordinal)).ToList();
+                if (found.Count > 0)
+                {
+                    break;
+                }
+            }
+        }
+        return found;
+    }
 }

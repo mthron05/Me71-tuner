@@ -3,55 +3,62 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ME7.1 Tuner (8D0907551M)" Height="800" Width="1280" MinWidth="900" MinHeight="600">
     <DockPanel>
+        <Menu DockPanel.Dock="Top" Padding="2">
+            <MenuItem Header="_File">
+                <MenuItem Header="_Open stock file and definition..." Click="OpenStock_Click" InputGestureText="Ctrl+O" />
+                <MenuItem Header="_Save tuned file..." Click="Save_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveButton}" InputGestureText="Ctrl+S" />
+                <Separator />
+                <MenuItem Header="Save _profile..." Click="SaveProfile_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveProfileButton}" />
+                <MenuItem Header="_Load profile..." Click="LoadProfile_Click" IsEnabled="{Binding IsEnabled, ElementName=LoadProfileButton}" />
+                <MenuItem Header="_Compare with profile..." Click="CompareProfile_Click" IsEnabled="{Binding IsEnabled, ElementName=CompareProfileButton}" />
+                <Separator />
+                <MenuItem Header="E_xit" Click="Exit_Click" />
+            </MenuItem>
+            <MenuItem Header="_ECU">
+                <MenuItem Header="_Flash ECU (read, write, fault codes)..." Click="Flash_Click" />
+                <MenuItem Header="Open _NefMoto instead" Click="OpenNefMoto_Click" />
+            </MenuItem>
+            <MenuItem Header="_Logging">
+                <MenuItem Header="_Logs and suggestions..." Click="Logs_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
+                <MenuItem Header="_PID helper..." Click="Pid_Click" IsEnabled="{Binding IsEnabled, ElementName=PidButton}" />
+            </MenuItem>
+            <MenuItem Header="_Tools">
+                <MenuItem Header="{Binding Content, ElementName=LaunchButton}" Click="Launch_Click" IsEnabled="{Binding IsEnabled, ElementName=LaunchButton}" />
+                <MenuItem Header="_Throttle body resize..." Click="Throttle_Click" IsEnabled="{Binding IsEnabled, ElementName=ThrottleButton}" />
+                <MenuItem Header="_Injector calculator..." Click="Injector_Click" IsEnabled="{Binding IsEnabled, ElementName=InjectorButton}" />
+                <MenuItem Header="_Scale selected map by %..." Click="Scale_Click" IsEnabled="{Binding IsEnabled, ElementName=ScaleButton}" />
+                <MenuItem Header="_Revert selected map to stock" Click="Revert_Click" IsEnabled="{Binding IsEnabled, ElementName=RevertButton}" />
+            </MenuItem>
+            <MenuItem Header="_Settings">
+                <MenuItem Header="Update _linked maps" IsCheckable="True" IsChecked="{Binding IsChecked, ElementName=AutoLinked, Mode=TwoWay}" />
+                <MenuItem Header="_Mirror KFZW/KFZW2 edits" IsCheckable="True" IsChecked="{Binding IsChecked, ElementName=MirrorCams, Mode=TwoWay}" />
+                <Separator />
+                <MenuItem Header="Set ME7Sum location (only if the built-in one is missing)..." Click="SetMe7Sum_Click" />
+                <MenuItem Header="Set NefMoto location..." Click="SetNefMoto_Click" />
+            </MenuItem>
+        </Menu>
+
         <ToolBarTray DockPanel.Dock="Top">
-            <ToolBar>
-                <Button Content="Open stock file..." Click="OpenStock_Click" ToolTip="Open a stock 1 MB read of your ECU and its matching .xdf definition" />
-                <Separator />
-                <Button x:Name="SaveButton" Content="Save tuned file..." Click="Save_Click" IsEnabled="False"
+            <ToolBar ToolBarTray.IsLocked="True">
+                <Button Content="Open stock file..." Click="OpenStock_Click" Padding="8,3" FontWeight="SemiBold"
+                        ToolTip="Open a stock 1 MB read of your ECU and its matching .xdf definition" />
+                <Button x:Name="SaveButton" Content="Save tuned file..." Click="Save_Click" IsEnabled="False" Padding="8,3" FontWeight="SemiBold"
                         ToolTip="Check safety, correct and verify checksums, then save as a new file" />
-                <Button Content="Flash ECU..." Click="Flash_Click" ToolTip="Read or write the ECU with NefMoto's ecuflash, built into this app" />
-                <Button Content="Open NefMoto" Click="OpenNefMoto_Click" ToolTip="Start the separate NefMoto flasher program instead" />
                 <Separator />
-                <Button x:Name="ThrottleButton" Content="Throttle body resize..." Click="Throttle_Click" IsEnabled="False"
-                        ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
-                <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False"
-                        ToolTip="Add the community launch control and no-lift shift code to this file" />
-                <Button x:Name="PidButton" Content="PID helper..." Click="Pid_Click" IsEnabled="False"
-                        ToolTip="Scratch copy of a boost map you can fill from rpm points, then write to the map" />
-                <Button x:Name="LogsButton" Content="Logs and suggestions..." Click="Logs_Click" IsEnabled="False"
+                <Button Content="Flash ECU..." Click="Flash_Click" Padding="8,3"
+                        ToolTip="Read or write the ECU with NefMoto's ecuflash, built into this app" />
+                <Separator />
+                <Button x:Name="LogsButton" Content="Logs and suggestions..." Click="Logs_Click" IsEnabled="False" Padding="8,3"
                         ToolTip="Start ME7Logger, load logs, and review edits worked out from them" />
+                <Button x:Name="PidButton" Content="PID helper..." Click="Pid_Click" IsEnabled="False" Padding="8,3"
+                        ToolTip="Scratch copy of a boost map you can fill from rpm points or logs, then write to the map" />
                 <Separator />
-                <TextBlock Text="MAP sensor:" VerticalAlignment="Center" Margin="4,0,4,0" />
-                <ComboBox x:Name="SensorCombo" Width="120" IsEnabled="False" SelectionChanged="Sensor_Changed"
-                          ToolTip="3 and 4 bar sensors need the 5120 patch, which this adds. You enter the sensor's DSLGRAD and DSLOFS yourself.">
-                    <ComboBoxItem Content="Stock (2.5 bar)" />
-                    <ComboBoxItem Content="3 bar" />
-                    <ComboBoxItem Content="4 bar" />
-                </ComboBox>
-                <TextBlock Text="Load axis:" VerticalAlignment="Center" Margin="8,0,4,0" />
-                <ComboBox x:Name="LoadAxisCombo" Width="170" IsEnabled="False" SelectionChanged="LoadAxis_Changed"
-                          ToolTip="The 16-bit ignition load axis lets KFZW/KFZW2 go above 191% load">
-                    <ComboBoxItem Content="8-bit (stock, up to 191%)" />
-                    <ComboBoxItem Content="16-bit (above 191%)" />
-                </ComboBox>
-                <Separator />
-                <Button x:Name="InjectorButton" Content="Injector calculator..." Click="Injector_Click" IsEnabled="False"
-                        ToolTip="Work out KRKTE from your injector's flow and fuel pressure" />
-                <Separator />
-                <Button x:Name="SaveProfileButton" Content="Save profile..." Click="SaveProfile_Click" IsEnabled="False"
+                <Button x:Name="SaveProfileButton" Content="Save profile..." Click="SaveProfile_Click" IsEnabled="False" Padding="8,3"
                         ToolTip="Save your current edits as a named profile, e.g. 91 or E85" />
-                <Button x:Name="LoadProfileButton" Content="Load profile..." Click="LoadProfile_Click" IsEnabled="False"
+                <Button x:Name="LoadProfileButton" Content="Load profile..." Click="LoadProfile_Click" IsEnabled="False" Padding="8,3"
                         ToolTip="Reset to stock and apply a saved profile" />
-                <Button x:Name="CompareProfileButton" Content="Compare with profile..." Click="CompareProfile_Click" IsEnabled="False"
+                <Button x:Name="CompareProfileButton" Content="Compare..." Click="CompareProfile_Click" IsEnabled="False" Padding="8,3"
                         ToolTip="List which maps differ between your current edits and a saved profile" />
-                <Separator />
-                <CheckBox x:Name="AutoLinked" Content="Update linked maps" IsChecked="True" VerticalAlignment="Center"
-                          ToolTip="Rebuild inverse maps (KFMIRL/KFMIOP, KFMSNWDK/KFWDKMSN) and keep NMAXF 300 rpm above NMAX" />
-                <CheckBox x:Name="MirrorCams" Content="Mirror KFZW/KFZW2 edits" IsChecked="False" VerticalAlignment="Center" Margin="8,0,0,0"
-                          ToolTip="Apply the same change to the other cam-state map (KFZW and KFZW2, KFZWOP and KFZWOP2)" />
-                <Separator />
-                <Button Content="Set ME7Sum location..." Click="SetMe7Sum_Click" ToolTip="Only needed if the built-in checksum tool (tools\me7sum.exe) is missing" />
-                <Button Content="Set NefMoto location..." Click="SetNefMoto_Click" />
             </ToolBar>
         </ToolBarTray>
 
@@ -67,12 +74,65 @@
 
         <Grid Margin="6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="320" />
                 <ColumnDefinition Width="6" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <TreeView x:Name="MapTree" Grid.Column="0" SelectedItemChanged="MapTree_SelectedItemChanged" />
+            <DockPanel Grid.Column="0">
+                <Expander DockPanel.Dock="Top" Header="Car setup" IsExpanded="True" FontWeight="SemiBold" Margin="0,0,0,6">
+                    <StackPanel Margin="4" TextElement.FontWeight="Normal">
+                        <TextBlock Text="Hardware" FontWeight="SemiBold" Foreground="SteelBlue" Margin="0,0,0,2" />
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="MAP sensor" VerticalAlignment="Center" />
+                            <ComboBox x:Name="SensorCombo" Grid.Column="1" IsEnabled="False" SelectionChanged="Sensor_Changed" Margin="0,1"
+                                      ToolTip="3 and 4 bar sensors need the 5120 patch, which this adds. You enter the sensor's DSLGRAD and DSLOFS yourself.">
+                                <ComboBoxItem Content="Stock (2.5 bar)" />
+                                <ComboBoxItem Content="3 bar" />
+                                <ComboBoxItem Content="4 bar" />
+                            </ComboBox>
+                            <TextBlock Grid.Row="1" Text="Load axis" VerticalAlignment="Center" />
+                            <ComboBox x:Name="LoadAxisCombo" Grid.Row="1" Grid.Column="1" IsEnabled="False" SelectionChanged="LoadAxis_Changed" Margin="0,1"
+                                      ToolTip="The 16-bit ignition load axis lets KFZW/KFZW2 go above 191% load">
+                                <ComboBoxItem Content="8-bit (stock, up to 191%)" />
+                                <ComboBoxItem Content="16-bit (above 191%)" />
+                            </ComboBox>
+                        </Grid>
+                        <CheckBox x:Name="EgtDelete" Content="EGT sensors removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
+                                  ToolTip="Turns off EGT sensor and EGT regulation diagnosis (CDATS, CDATR) and closed-loop EGT regulation (CATR). Modelled EGT protection stays." />
+                        <CheckBox x:Name="N249Delete" Content="N249 diverter valve removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
+                                  ToolTip="Marks the N249 output stage as not fitted in ESKONF, so the ECU stops driving and diagnosing it" />
+
+                        <TextBlock Text="Tools" FontWeight="SemiBold" Foreground="SteelBlue" Margin="0,8,0,2" />
+                        <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
+                                ToolTip="Add the community launch control and no-lift shift code to this file" />
+                        <Button x:Name="ThrottleButton" Content="Throttle body resize..." Click="Throttle_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
+                                ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
+                        <Button x:Name="InjectorButton" Content="Injector calculator..." Click="Injector_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
+                                ToolTip="Work out KRKTE from your injector's flow and fuel pressure" />
+
+                        <TextBlock Text="When editing" FontWeight="SemiBold" Foreground="SteelBlue" Margin="0,8,0,2" />
+                        <CheckBox x:Name="AutoLinked" Content="Update linked maps" IsChecked="True" Margin="0,2"
+                                  ToolTip="Rebuild inverse maps (KFMIRL/KFMIOP, KFMSNWDK/KFWDKMSN) and keep NMAXF 300 rpm above NMAX" />
+                        <CheckBox x:Name="MirrorCams" Content="Mirror KFZW/KFZW2 edits" IsChecked="False" Margin="0,2"
+                                  ToolTip="Apply the same change to the other cam-state map (KFZW and KFZW2, KFZWOP and KFZWOP2)" />
+                    </StackPanel>
+                </Expander>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <TextBlock Text="Find map:" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox x:Name="MapSearch" TextChanged="MapSearch_Changed"
+                             ToolTip="Type part of a map name or what it does, e.g. KFZW, boost, injector" />
+                </DockPanel>
+                <TreeView x:Name="MapTree" SelectedItemChanged="MapTree_SelectedItemChanged" />
+            </DockPanel>
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" />
 
             <Grid Grid.Column="2">
