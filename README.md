@@ -1,7 +1,9 @@
 # ME7.1 Tuner
 
-A focused Windows tuner for the Bosch ME7.1 **8D0907551M** (2001 Audi S4 2.7T, 6-speed manual).
-It shows only the ~30 maps needed to tune the car, checks edits against safety limits, and refuses to
+A Windows tuner for any car running the Bosch ME7.1 **8D0907551M** (the 2.7T twin-turbo ECU, manual-gearbox
+software). Nothing in it assumes a particular car's hardware: turbos, injectors, MAF housing, MAP sensor and the
+rest are entered by you in the Car setup panel and tool dialogs. It puts the core tuning maps first (and every
+other map in your XDF after them), checks edits against safety limits, and refuses to
 save a file unless its checksums have been corrected and verified. Reading and writing the ECU stays in the
 free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 

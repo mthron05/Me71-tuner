@@ -11,7 +11,7 @@ public enum Severity
 
 public sealed record SafetyFinding(Severity Severity, string Map, string Message);
 
-/// <summary>Starting limits. They are deliberately conservative and meant to be agreed with the owner.</summary>
+/// <summary>Starting limits. They are deliberately conservative starting points that apply to any 8D0907551M car.</summary>
 public sealed record SafetyLimits
 {
     /// <summary>Most timing (degrees) any KFZW/KFZW2 cell may be raised above stock without a warning.</summary>
