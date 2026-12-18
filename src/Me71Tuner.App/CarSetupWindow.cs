@@ -41,7 +41,10 @@ public sealed class CarSetupWindow : Window
     /// <summary>What applying the setup changed, for the main window.</summary>
     public List<string> Applied { get; } = [];
 
-    public CarSetupWindow(TuneSession session)
+    /// <summary>The setup as the page showed it when it closed, for the project file (null if it couldn't be read).</summary>
+    public CarSetup? Current { get; private set; }
+
+    public CarSetupWindow(TuneSession session, CarSetup? initial = null)
     {
         _session = session;
         Title = "Car setup";
@@ -78,6 +81,22 @@ public sealed class CarSetupWindow : Window
         buttons.Children.Add(close);
         panel.Children.Add(buttons);
         Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+
+        if (initial is not null)
+        {
+            Show(initial);
+        }
+        Closing += (_, _) =>
+        {
+            try
+            {
+                Current = Read();
+            }
+            catch (ArgumentException)
+            {
+                Current = null;
+            }
+        };
 
         // Show what the file already has for the on/off items.
         _loadAxis.IsChecked = session.LoadAxisInstalled;

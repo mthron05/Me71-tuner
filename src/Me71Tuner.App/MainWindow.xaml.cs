@@ -55,19 +55,26 @@ public partial class MainWindow : Window
             return;
         }
 
+        CloseProject();
+        await OpenFilesAsync(binDialog.FileName, xdfDialog.FileName);
+    }
+
+    /// <summary>Opens a base file with its XDF: warnings and the checksum check, then shows it. False if it wasn't opened.</summary>
+    private async Task<bool> OpenFilesAsync(string binPath, string xdfPath)
+    {
         TuneSession session;
         try
         {
-            session = TuneSession.Open(binDialog.FileName, XdfParser.Load(xdfDialog.FileName));
+            session = TuneSession.Open(binPath, XdfParser.Load(xdfPath));
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or System.Xml.XmlException)
         {
             MessageBox.Show(this, ex.Message, "Can't open this file", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
+            return false;
         }
 
-        _settings.LastStockPath = binDialog.FileName;
-        _settings.LastXdfPath = xdfDialog.FileName;
+        _settings.LastStockPath = binPath;
+        _settings.LastXdfPath = xdfPath;
         _settings.Save();
 
         if (session.OpenWarnings.Count > 0)
@@ -78,7 +85,7 @@ public partial class MainWindow : Window
                 "Check this file", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (go != MessageBoxResult.Yes)
             {
-                return;
+                return false;
             }
         }
 
@@ -88,7 +95,7 @@ public partial class MainWindow : Window
             ChecksumStatus.Text = "Checking the base file's checksums...";
             try
             {
-                var result = await ChecksumGate.VerifyStockAsync(tool, binDialog.FileName);
+                var result = await ChecksumGate.VerifyStockAsync(tool, binPath);
                 if (!result.Ok)
                 {
                     var go = MessageBox.Show(this,
@@ -99,7 +106,7 @@ public partial class MainWindow : Window
                     if (go != MessageBoxResult.Yes)
                     {
                         UpdateChecksumStatus();
-                        return;
+                        return false;
                     }
                 }
                 _stockChecksumsVerified = true;
@@ -112,7 +119,7 @@ public partial class MainWindow : Window
                 if (go != MessageBoxResult.Yes)
                 {
                     UpdateChecksumStatus();
-                    return;
+                    return false;
                 }
                 _stockChecksumsVerified = true;
             }
@@ -129,6 +136,7 @@ public partial class MainWindow : Window
         RefreshFindings();
         UpdateChecksumStatus();
         UpdateToolButtons();
+        return true;
     }
 
     private void UpdateToolButtons()
@@ -487,8 +495,13 @@ public partial class MainWindow : Window
         {
             return;
         }
-        var window = new CarSetupWindow(_session) { Owner = this };
+        var window = new CarSetupWindow(_session, _carSetup) { Owner = this };
         window.ShowDialog();
+        if (window.Current is { } setup)
+        {
+            _carSetup = setup;
+            MarkProjectDirty();
+        }
         if (window.Applied.Count == 0)
         {
             return;
@@ -724,9 +737,11 @@ public partial class MainWindow : Window
         {
             AfterPatchChange();
             ShowMap(_selectedMap);
-        })
+        }, _logPaths)
         { Owner = this };
         window.ShowDialog();
+        _logPaths = [.. window.LogPaths];
+        MarkProjectDirty();
     }
 
     private void AfterPatchChange()
@@ -734,6 +749,7 @@ public partial class MainWindow : Window
         BuildTree();
         RefreshFindings();
         UpdateToolButtons();
+        MarkProjectDirty();
     }
 
     private void BuildTree()
@@ -1040,6 +1056,7 @@ public partial class MainWindow : Window
         RefreshFindings();
         SyncDeletes();
         SyncSwitches();
+        MarkProjectDirty();
     }
 
     private void Scale_Click(object sender, RoutedEventArgs e)
@@ -1215,6 +1232,7 @@ public partial class MainWindow : Window
             if (result.Saved)
             {
                 _lastSavedPath = result.Path;
+                MarkProjectDirty();
                 var changes = string.Join("\n", _session.Changes().Select(c => $"  {c.Name}: {c.ChangedCells} cells"));
                 if (_session.AlNlsAddedThisSession)
                 {

@@ -66,7 +66,10 @@ public sealed class LogWindow : Window
     private readonly System.Windows.Threading.DispatcherTimer _liveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private string _loggerOutput = "";
 
-    public LogWindow(TuneSession session, AppSettings settings, Action afterApply)
+    /// <summary>Paths of the logs loaded from files, for the project file.</summary>
+    public IReadOnlyList<string> LogPaths => _logs.Select(l => l.FilePath).OfType<string>().ToList();
+
+    public LogWindow(TuneSession session, AppSettings settings, Action afterApply, IEnumerable<string>? reopenLogs = null)
     {
         _session = session;
         _settings = settings;
@@ -193,7 +196,25 @@ public sealed class LogWindow : Window
             }
             StopLogger(loadLog: false);
         };
+        foreach (var path in reopenLogs ?? [])
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    _logs.Add(LogFile.Load(path));
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException)
+            {
+                // A project log that can't be read any more is just left out.
+            }
+        }
         RefreshLogs();
+        if (_logs.Count > 0)
+        {
+            Loaded += (_, _) => Analyze();
+        }
     }
 
     private static Button MakeButton(string text, RoutedEventHandler click, string? tip)

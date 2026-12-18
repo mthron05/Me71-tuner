@@ -1,7 +1,8 @@
 <Window x:Class="Me71Tuner.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ME7.1 Tuner (8D0907551M)" Height="800" Width="1280" MinWidth="900" MinHeight="600">
+        Title="ME7.1 Tuner (8D0907551M)" Height="800" Width="1280" MinWidth="900" MinHeight="600"
+        Loaded="Window_Loaded" Closing="Window_Closing">
     <DockPanel>
         <Menu DockPanel.Dock="Top" Padding="2">
             <MenuItem Header="_File">
@@ -13,6 +14,18 @@
                 <MenuItem Header="_Compare with profile..." Click="CompareProfile_Click" IsEnabled="{Binding IsEnabled, ElementName=CompareProfileButton}" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
+            </MenuItem>
+            <MenuItem Header="_Projects" SubmenuOpened="ProjectsMenu_SubmenuOpened">
+                <MenuItem Header="_New project from the open file..." Click="NewProject_Click" />
+                <MenuItem Header="_Open project..." Click="OpenProject_Click" />
+                <MenuItem x:Name="RecentProjectsMenu" Header="_Recent projects">
+                    <MenuItem Header="(none yet)" IsEnabled="False" />
+                </MenuItem>
+                <MenuItem Header="_Save project now" Click="SaveProject_Click" />
+                <MenuItem Header="_Close project (keep the file open)" Click="CloseProject_Click" />
+                <Separator />
+                <MenuItem x:Name="ReopenLastMenu" Header="Reopen the last project when the app starts" IsCheckable="True" Click="ReopenLast_Click" />
+                <MenuItem Header="Open the projects _folder" Click="ProjectsFolder_Click" />
             </MenuItem>
             <MenuItem Header="_ECU">
                 <MenuItem Header="_Flash ECU (read, write, fault codes)..." Click="Flash_Click" />
@@ -26,6 +39,7 @@
                 <MenuItem Header="{Binding Content, ElementName=LaunchButton}" Click="Launch_Click" IsEnabled="{Binding IsEnabled, ElementName=LaunchButton}" />
                 <MenuItem Header="_Throttle body resize..." Click="Throttle_Click" IsEnabled="{Binding IsEnabled, ElementName=ThrottleButton}" />
                 <MenuItem Header="_Car setup page (your modifications)..." Click="CarSetup_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
+                <MenuItem Header="C_old start tuning (start, after-start, warm-up)..." Click="ColdStart_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
                 <MenuItem Header="_MAF scaling (housing, Hitachi/Bosch)..." Click="Maf_Click" IsEnabled="{Binding IsEnabled, ElementName=MafButton}" />
                 <MenuItem Header="_Injector calculator..." Click="Injector_Click" IsEnabled="{Binding IsEnabled, ElementName=InjectorButton}" />
                 <MenuItem Header="_Scale selected map by %..." Click="Scale_Click" IsEnabled="{Binding IsEnabled, ElementName=ScaleButton}" />
@@ -81,6 +95,10 @@
             <Separator />
             <StatusBarItem>
                 <TextBlock x:Name="ChecksumStatus" Text="" />
+            </StatusBarItem>
+            <Separator />
+            <StatusBarItem>
+                <TextBlock x:Name="ProjectStatus" Text="No project: Projects > New project keeps your place." />
             </StatusBarItem>
         </StatusBar>
 
@@ -139,6 +157,8 @@
                                 ToolTip="Add the community launch control and no-lift shift code to this file" />
                         <Button x:Name="MafButton" Content="MAF scaling..." Click="Maf_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
                                 ToolTip="Rescale MLHFM for a new MAF housing, or switch between Hitachi and Bosch sensors (MLOFS)" />
+                        <Button x:Name="ColdStartButton" Content="Cold start tuning..." Click="ColdStart_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" Margin="0,1" Padding="4,2"
+                                ToolTip="Start, after-start and warm-up maps in order, scale by coolant temperature (every copy together), ethanol and cold start log check" />
                         <Button x:Name="ThrottleButton" Content="Throttle body resize..." Click="Throttle_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
                                 ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
                         <Button x:Name="InjectorButton" Content="Injector calculator..." Click="Injector_Click" IsEnabled="False" Margin="0,1" Padding="4,2"

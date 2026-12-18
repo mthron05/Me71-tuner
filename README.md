@@ -100,6 +100,20 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     and housing, MAP sensor with your DSLGRAD/DSLOFS, throttle bore, 16-bit load axis, deletes, switches, soft launch
     limiter). Nothing is pre-filled. Save it as a `.carsetup.json` file and apply it to any 8D0907551M file; rescaled
     maps are rebuilt from stock, so applying it twice gives the same file. Turbos are not part of it.
+
+15. **Cold start tuning** (Tools menu or panel): the start, after-start and warm-up maps in the order the ECU uses
+    them (FKSTT, KFWKSTT, KFWKSTAB, KFWWNS, KFHSTT, FNSA, KFFWL, KFLAFWL, warm-up timing, idle after start, cold
+    injection angle), each with its Bosch function sheet note. Scale a map by coolant temperature from "°C factor"
+    pairs you enter (preview first, optionally only the part above 1.0); XDFs with `_0_A`/`_1_A` copies get every copy
+    changed together. The ethanol box shows how much extra fuel the blend already gets through KRKTE. A cold start log
+    check reports cranking time, flare, dips or stalls and the logged fuel error by coolant band, which you can copy
+    into the factor box to review. No values are chosen for you.
+
+16. **Projects** (Projects menu): a project remembers the base file, XDF, every edit (stored like a profile, the base
+    file is never changed), the car setup, the map you were on, loaded logs and tool settings. It saves itself a
+    couple of seconds after each change and when the app closes, and the last project reopens at startup. Projects
+    live in Documents\Me71Tuner\Projects as `.me71project.json` files.
+
 ## Layout
 
 - **Menu bar**: File (open, save, profiles), ECU (flash), Logging (logs, PID helper), Tools (2-step, throttle

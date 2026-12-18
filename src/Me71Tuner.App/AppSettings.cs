@@ -27,6 +27,26 @@ public sealed class AppSettings
 
     public string? LastXdfPath { get; set; }
 
+    /// <summary>Project files, most recent first.</summary>
+    public List<string> RecentProjects { get; set; } = [];
+
+    /// <summary>The project open when the app last closed.</summary>
+    public string? LastProjectPath { get; set; }
+
+    /// <summary>Open the last project again when the app starts.</summary>
+    public bool ReopenLastProject { get; set; } = true;
+
+    public void AddRecentProject(string path)
+    {
+        RecentProjects.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        RecentProjects.Insert(0, path);
+        if (RecentProjects.Count > 12)
+        {
+            RecentProjects.RemoveRange(12, RecentProjects.Count - 12);
+        }
+        LastProjectPath = path;
+    }
+
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Me71Tuner", "settings.json");
 
