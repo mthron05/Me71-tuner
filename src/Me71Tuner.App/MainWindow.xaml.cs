@@ -113,6 +113,7 @@ public partial class MainWindow : Window
         ThrottleButton.IsEnabled = _session is not null && ThrottleRescaler.Maps.All(m => _session.Get(m).IsAvailable);
         LaunchButton.IsEnabled = _session is not null;
         InjectorButton.IsEnabled = _session?.Get("KRKTE").IsAvailable == true;
+        MafButton.IsEnabled = _session is not null && MafScaling.Problem(_session) is null;
         SaveProfileButton.IsEnabled = _session is not null;
         LoadProfileButton.IsEnabled = _session is not null;
         CompareProfileButton.IsEnabled = _session is not null;
@@ -441,6 +442,24 @@ public partial class MainWindow : Window
         _session.RemoveLoadAxis();
         AfterPatchChange();
         ShowMap("KFZW");
+    }
+
+    private void Maf_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var dialog = new MafScalingDialog(_session) { Owner = this };
+        dialog.ShowDialog();
+        if (dialog.Changes.Count == 0)
+        {
+            return;
+        }
+        BuildTree();
+        ShowMap("MLHFM");
+        OnMapEdited();
+        LinkedInfo.Text = string.Join(" ", dialog.Changes);
     }
 
     private void Throttle_Click(object sender, RoutedEventArgs e)
@@ -981,6 +1000,21 @@ public partial class MainWindow : Window
             return;
         }
         var factor = 1 + (dialog.Percent / 100);
+        if (_selectedMap == MafScaling.Curve)
+        {
+            // MLHFM: scale the real airflow (MLHFM - MLOFS), not the raw curve.
+            try
+            {
+                LinkedInfo.Text = string.Join(" ", MafScaling.Scale(_session, factor).Notes);
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                MessageBox.Show(this, ex.Message, "Scale map", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            ShowMap(_selectedMap);
+            OnMapEdited();
+            return;
+        }
         var before = _session.ReadWorking(_selectedMap);
         var deltas = new List<(int Row, int Col, double Delta)>();
         var clipped = 0;

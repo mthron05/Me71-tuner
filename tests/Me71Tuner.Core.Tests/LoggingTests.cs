@@ -101,7 +101,9 @@ public class LogAnalyzerRealFileTests(ITestOutputHelper output)
         var knockRpm = rpmAxis.OrderBy(r => Math.Abs(r - 4000)).First();
         for (var i = 0; i < 5; i++, t += 0.05)
         {
-            lines.Add(FormattableString.Invariant($"{t:0.000}, {knockRpm}, {loadAxis[^1]}, 100, 2.25, 0.75, 4.2, 1.0, 1.0, 0, 18.0, 2350, 2200"));
+            // Knock comes and goes, so these are separate events rather than one held correction.
+            var k = i % 2 == 0 ? 2.25 : 0;
+            lines.Add(FormattableString.Invariant($"{t:0.000}, {knockRpm}, {loadAxis[^1]}, 100, {k}, 0.75, 4.2, 1.0, 1.0, 0, 18.0, 2350, 2200"));
         }
         var report = LogAnalyzer.Analyze(session, [LogFile.Parse(lines)]);
         foreach (var f in report.Findings)

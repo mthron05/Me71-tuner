@@ -70,7 +70,7 @@ public sealed record LogAnalysisOptions
 /// The suggestions are arithmetic on what the car logged (knock retard, fuel trims, wideband vs target),
 /// never a target picked by the app.
 /// </summary>
-public static class LogAnalyzer
+public static partial class LogAnalyzer
 {
     // ME7.1 variable names as ME7Info writes them, with common aliases as fallbacks.
     private static readonly string[] Rpm = ["nmot_w", "nmot", "EngineSpeed"];
@@ -88,6 +88,9 @@ public static class LogAnalyzer
     private static readonly string[] MafVolts = ["uhfm_w", "uhfm", "MassAirFlowVoltage"];
     private static readonly string[] InjectorMs = ["ti_b1", "ti_w", "te_w", "FuelInjectorOnTime"];
     private static readonly string[] IntakeTemp = ["tans", "IntakeAirTemperature"];
+    private static readonly string[] CamBlend = ["fnwue", "fnwue_w"];
+    private static readonly string[] CamAngle = ["wnwi_w", "wnwi1_w", "wnw_w", "CamshaftAngleIntake"];
+    private static readonly string[] CamActive = ["B_nw", "B_nwkw"];
 
     /// <summary>The variables the analysis uses, for setting up the logger.</summary>
     public static IReadOnlyList<string> WantedVariables { get; } =
@@ -95,6 +98,8 @@ public static class LogAnalyzer
         {
             "nmot_w", "rl_w", "rlsol_w", "pvdks_w", "pssol_w", "wped_w", "wkr_x", "zwout", "lamsoni_w", "lamsbg_w",
             "fr_w", "fra_w", "B_lr", "uhfm_w", "mshfm_w", "ti_b1", "tans", "tmot", "vfzg",
+            "fnwue", "ps_w", "rlmxko_w", "ldrlts_w", "fldrrx_w", "rlmax_w", "ldimxa_0", "ldimxa_1", "ldimxa_2", "ldimxa_3", "ldimxa_4",
+            "mibas", "miszul", "zwbas",
         }.Concat(BoostAnalyzer.WantedVariables).Distinct().ToList();
 
     public static LogReport Analyze(TuneSession session, IEnumerable<LogFile> logs, LogAnalysisOptions? options = null)
@@ -131,6 +136,11 @@ public static class LogAnalyzer
         var boost = BoostAnalyzer.Analyze(logList, options.WotPedalPercent, onTargetHpa: 50);
         AddBoostControlFindings(boost, options, findings);
         AnalyzeInjectorsAndIntake(views, options, findings);
+        AnalyzeLimiters(views, options, findings);
+        AnalyzeAdaptations(views, options, findings);
+        AnalyzeMafScale(views, options, findings);
+        AnalyzeSensorCeilings(session, views, options, findings);
+        AnalyzeTorqueIntervention(views, options, findings);
         return new LogReport(samples, findings, edits, boost);
     }
 
@@ -146,11 +156,15 @@ public static class LogAnalyzer
             findings.Add(new(LogSeverity.Info, "Knock", "Knock was logged but load (rl_w) or KFZW is missing, so it can't be placed on the timing map."));
             return;
         }
-        var rpmAxis = session.YAxis("KFZW");
-        var loadAxis = session.XAxis("KFZW");
-        var cells = new Dictionary<(int Row, int Col), (double Max, int Count)>();
+        var maps = new[] { "KFZW", "KFZW2" }.Where(m => session.TryGetTable(m, out _)).ToList();
+        var axes = maps.ToDictionary(m => m, m => (Rpm: session.YAxis(m), Load: session.XAxis(m)));
+        // Per map and cell: worst retard, knock events (a new event starts when retard rises), samples.
+        var cells = new Dictionary<(string Map, int Row, int Col), (double Max, int Events, int Samples)>();
         var worst = 0.0;
+        var samples = 0;
         var events = 0;
+        var camKnown = false;
+        var camMissing = false;
         foreach (var v in views)
         {
             var rpm = v.Index(Rpm);
@@ -159,44 +173,100 @@ public static class LogAnalyzer
             {
                 continue;
             }
+            var blend = v.Index(CamBlend);
+            var camAngle = v.Index(CamAngle);
+            var camBit = v.Index(CamActive);
+            var hasCam = blend >= 0 || camAngle >= 0 || camBit >= 0;
+            camKnown |= hasCam;
+            camMissing |= !hasCam;
+            var previous = 0.0;
             foreach (var s in v.Log.Samples)
             {
                 var retard = v.KnockColumns.Select(c => Math.Abs(s[c])).Where(x => !double.IsNaN(x)).DefaultIfEmpty(0).Max();
                 worst = Math.Max(worst, retard);
+                var isNewEvent = retard >= o.KnockRetardThreshold && retard - previous >= o.KnockRetardThreshold;
+                previous = retard;
                 if (retard < o.KnockRetardThreshold || double.IsNaN(s[rpm]) || double.IsNaN(s[load]))
                 {
                     continue;
                 }
-                events++;
-                var key = (Nearest(rpmAxis, s[rpm]), Nearest(loadAxis, s[load]));
-                var prev = cells.GetValueOrDefault(key);
-                cells[key] = (Math.Max(prev.Max, retard), prev.Count + 1);
+                samples++;
+                if (isNewEvent)
+                {
+                    events++;
+                }
+                // Which timing map was in use: KFZW with the cam at rest, KFZW2 with the cam adjusted, both while
+                // switching (fnwue is the blend between them).
+                var share2 = CamShare(s, blend, camAngle, camBit);
+                foreach (var map in maps)
+                {
+                    var inUse = share2 is not { } f || (map == "KFZW" ? f < 0.9 : f > 0.1);
+                    if (!inUse)
+                    {
+                        continue;
+                    }
+                    var key = (map, Nearest(axes[map].Rpm, s[rpm]), Nearest(axes[map].Load, s[load]));
+                    var prev = cells.GetValueOrDefault(key);
+                    cells[key] = (Math.Max(prev.Max, retard), prev.Events + (isNewEvent ? 1 : 0), prev.Samples + 1);
+                }
             }
         }
-        if (events == 0)
+        if (samples == 0)
         {
             findings.Add(new(LogSeverity.Info, "Knock", $"No knock retard at or above {o.KnockRetardThreshold:0.##}° (most seen: {worst:0.##}°)."));
             return;
         }
+        var perMap = maps.Select(m => (Map: m, Cells: cells.Count(c => c.Key.Map == m))).Where(m => m.Cells > 0).ToList();
         findings.Add(new(LogSeverity.Warning, "Knock",
-            $"{events} samples with {o.KnockRetardThreshold:0.##}° or more knock retard, worst {worst:0.##}°, in {cells.Count} KFZW cells."));
-
-        foreach (var map in new[] { "KFZW", "KFZW2" })
+            $"{events} knock events ({samples} samples) with {o.KnockRetardThreshold:0.##}° or more retard, worst {worst:0.##}°, in "
+            + string.Join(" and ", perMap.Select(m => $"{m.Cells} {m.Map} cells")) + "."
+            + (camKnown ? " Each event is placed on the timing map that was in use, from the logged cam state." : "")));
+        if (camMissing)
         {
-            if (!session.TryGetTable(map, out var table))
-            {
-                continue;
-            }
+            findings.Add(new(LogSeverity.Info, "Knock",
+                "Cam state (fnwue, or the intake cam angle) wasn't logged" + (camKnown ? " in every log" : "") +
+                ", so knock there is put on both KFZW (cam at rest) and KFZW2 (cam adjusted). Log fnwue to split it."));
+        }
+
+        var single = cells.Count(c => c.Value.Events < o.MinKnockEventsPerCell);
+        foreach (var map in maps)
+        {
+            session.TryGetTable(map, out var table);
             var values = session.ReadWorking(map);
             var step = Math.Abs(table.Math.Evaluate(1) - table.Math.Evaluate(0));
-            foreach (var ((row, col), (max, count)) in cells.Where(c => c.Value.Count >= o.MinKnockEventsPerCell).OrderBy(c => c.Key))
+            foreach (var ((_, row, col), (max, count, _)) in cells.Where(c => c.Key.Map == map && c.Value.Events >= o.MinKnockEventsPerCell).OrderBy(c => c.Key))
             {
                 // Take out the retard the ECU already pulled, rounded up to whole stored steps.
                 var pull = step > 0 ? Math.Ceiling(max / step) * step : max;
                 edits.Add(new SuggestedEdit(map, row, col, values[row, col], values[row, col] - pull,
-                    $"Knock retard up to {max:0.##}° at {rpmAxis[row]:0} rpm / {loadAxis[col]:0.#}% load", count));
+                    $"{count} knock events, retard up to {max:0.##}° at {axes[map].Rpm[row]:0} rpm / {axes[map].Load[col]:0.#}% load", count));
             }
         }
+        if (single > 0)
+        {
+            findings.Add(new(LogSeverity.Info, "Knock",
+                $"{single} cells had fewer than {o.MinKnockEventsPerCell} separate knock events, so no pull is suggested there. "
+                + "One event gives about 3° of retard but usually just means that cell is at the limit."));
+        }
+    }
+
+    /// <summary>Share of KFZW2 in use for one sample (0 = KFZW, 1 = KFZW2), or null when the cam state isn't logged.</summary>
+    private static double? CamShare(double[] s, int blend, int camAngle, int camBit)
+    {
+        if (blend >= 0 && !double.IsNaN(s[blend]))
+        {
+            return Math.Clamp(s[blend], 0, 1);
+        }
+        if (camAngle >= 0 && !double.IsNaN(s[camAngle]))
+        {
+            // About 22° adjusted vs 0° at rest; treat the middle as switching.
+            return Math.Clamp((s[camAngle] - 5) / 12, 0, 1);
+        }
+        if (camBit >= 0 && !double.IsNaN(s[camBit]))
+        {
+            return s[camBit] >= 0.5 ? 1 : 0;
+        }
+        return null;
     }
 
     private static void AnalyzeFuel(TuneSession session, List<View> views, LogAnalysisOptions o, List<LogFinding> findings, List<SuggestedEdit> edits)
@@ -307,6 +377,7 @@ public static class LogAnalyzer
         {
             proposed[i] = horizontal ? curve[0, i] : curve[i, 0];
         }
+        var mlofs = MafScaling.Offset(session);
         var reasons = new Dictionary<int, (string Reason, int Count)>();
         foreach (var g in groups)
         {
@@ -316,7 +387,8 @@ public static class LogAnalyzer
             {
                 if (volts[i] >= lo && volts[i] < hi)
                 {
-                    proposed[i] *= g.Factor;
+                    // Scale the real airflow (MLHFM - MLOFS), not the raw curve (S4wiki MAF scaling).
+                    proposed[i] = MafScaling.ScaledPoint(proposed[i], mlofs, g.Factor);
                     reasons[i] = ($"{g.Source} average {(g.Factor - 1):+0.0%;-0.0%} at {lo:0.00}-{hi:0.00} V", g.Count);
                 }
             }
@@ -492,6 +564,7 @@ public static class LogAnalyzer
     {
         var maxDuty = 0.0;
         var dutyRpm = 0.0;
+        var dutyByRpm = new SortedDictionary<int, double>();
         var maxIat = double.MinValue;
         foreach (var v in views)
         {
@@ -504,6 +577,8 @@ public static class LogAnalyzer
                 {
                     // One injection per two revolutions: duty = ms x rpm / 1200.
                     var duty = s[ti] * s[rpm] / 1200;
+                    var band = (int)(s[rpm] / 500) * 500;
+                    dutyByRpm[band] = Math.Max(dutyByRpm.GetValueOrDefault(band), duty);
                     if (duty > maxDuty)
                     {
                         maxDuty = duty;
@@ -519,7 +594,10 @@ public static class LogAnalyzer
         if (maxDuty > 0)
         {
             findings.Add(new(maxDuty > o.MaxInjectorDutyPercent ? LogSeverity.Warning : LogSeverity.Info, "Injectors",
-                $"Highest injector duty {maxDuty:0}% at {dutyRpm:0} rpm" + (maxDuty > o.MaxInjectorDutyPercent ? $", over {o.MaxInjectorDutyPercent:0}%." : ".")));
+                $"Highest injector duty {maxDuty:0}% at {dutyRpm:0} rpm"
+                + (maxDuty > 95 ? ", over 95%: the injectors are close to staying open and can't add more fuel."
+                    : maxDuty > o.MaxInjectorDutyPercent ? $", over {o.MaxInjectorDutyPercent:0}%." : ".")
+                + " Peak duty by rpm: " + string.Join(", ", dutyByRpm.Where(b => b.Value >= 5).Select(b => $"{b.Key}: {b.Value:0}%")) + "."));
         }
         if (maxIat > double.MinValue)
         {

@@ -80,6 +80,16 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     and the redline for NMAXOG; VNMX 1.25 km/h, DNMAXH 50, ITNMXH 0, TMOTNMX -48 °C, TNMXH 655.35 s; NMAXF kept 300 rpm
     above the redline). Rev-limit checks use the higher of NMAX and NMAXOG. Gear detection (NVQUOT) and EGT sensor
     scaling are not switches: edit those maps under "All other maps" with your own values.
+12. **MAF scaling** (Car setup panel or Tools menu): rescale MLHFM for a new housing (area ratio from the old and new
+    inside diameters, or a %), or switch the sensor type between Hitachi (MLOFS 0) and Bosch (MLOFS 200 kg/h, S4wiki),
+    optionally keeping the same airflow, and load the new sensor's curve from another .bin + .xdf or paste it as
+    "volts airflow" lines (resampled to your MLHFM). Every MLHFM scale, including log suggestions and Scale map by %,
+    scales MLHFM − MLOFS, not the raw curve.
+13. **Log checks**: knock placed on KFZW or KFZW2 by logged cam state (fnwue), with pulls suggested only after
+    repeated separate events; which limit set requested load on each pull (LDRXN/KFTARX via rlmxko_w and fldrrx_w,
+    KFLDHBN via ldrlts_w, or the torque request); boost I-limit adaptations (ldimxa_0-4) and I-max vs held duty;
+    ps_w above real boost (MAF over-scaled); MAF voltage and MAP sensor / ME7 pressure ceilings; injector duty by rpm;
+    mibas over miszul and timing pulled beyond knock (zwbas vs zwout).
 
 ## Layout
 

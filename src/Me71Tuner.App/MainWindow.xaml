@@ -25,6 +25,7 @@
             <MenuItem Header="_Tools">
                 <MenuItem Header="{Binding Content, ElementName=LaunchButton}" Click="Launch_Click" IsEnabled="{Binding IsEnabled, ElementName=LaunchButton}" />
                 <MenuItem Header="_Throttle body resize..." Click="Throttle_Click" IsEnabled="{Binding IsEnabled, ElementName=ThrottleButton}" />
+                <MenuItem Header="_MAF scaling (housing, Hitachi/Bosch)..." Click="Maf_Click" IsEnabled="{Binding IsEnabled, ElementName=MafButton}" />
                 <MenuItem Header="_Injector calculator..." Click="Injector_Click" IsEnabled="{Binding IsEnabled, ElementName=InjectorButton}" />
                 <MenuItem Header="_Scale selected map by %..." Click="Scale_Click" IsEnabled="{Binding IsEnabled, ElementName=ScaleButton}" />
                 <MenuItem Header="_Revert selected map to stock" Click="Revert_Click" IsEnabled="{Binding IsEnabled, ElementName=RevertButton}" />
@@ -131,6 +132,8 @@
                         <TextBlock Text="Tools" FontWeight="SemiBold" Foreground="SteelBlue" Margin="0,8,0,2" />
                         <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
                                 ToolTip="Add the community launch control and no-lift shift code to this file" />
+                        <Button x:Name="MafButton" Content="MAF scaling..." Click="Maf_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
+                                ToolTip="Rescale MLHFM for a new MAF housing, or switch between Hitachi and Bosch sensors (MLOFS)" />
                         <Button x:Name="ThrottleButton" Content="Throttle body resize..." Click="Throttle_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
                                 ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
                         <Button x:Name="InjectorButton" Content="Injector calculator..." Click="Injector_Click" IsEnabled="False" Margin="0,1" Padding="4,2"

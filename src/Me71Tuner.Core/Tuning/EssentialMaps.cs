@@ -91,6 +91,7 @@ public static class EssentialMaps
         new("TEMIN", MapGroup.Fueling, "Minimum injector on-time", "Bigger injectors"),
         new("FKVA", MapGroup.Fueling, "Fuel-consumption display factor", "Injectors past 776 cc"),
         new("MLHFM", MapGroup.Fueling, "MAF voltage to airflow curve", "Bigger MAF housing"),
+        new("MLOFS", MapGroup.Fueling, "Airflow offset subtracted from MLHFM (S4wiki: Bosch MAF 200, Hitachi 0)", "Changing MAF sensor type"),
         new("KFMLDMX", MapGroup.Fueling, "MAF 'airflow too high' diagnosis threshold", "Bigger MAF housing"),
         new("MLMAX", MapGroup.Fueling, "Maximum airflow used for load", "Bigger MAF housing"),
         new("LAMFA", MapGroup.Fueling, "Driver-requested lambda", "Richer or leaner full-throttle mixture"),
