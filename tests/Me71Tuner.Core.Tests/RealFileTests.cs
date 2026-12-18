@@ -333,6 +333,61 @@ public class RealFileTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void SettingSwitchesChangeOnlyTheirOwnMapsAndTurnBackOff()
+    {
+        if (Paths() is not { } paths)
+        {
+            output.WriteLine("ME71_STOCK_BIN / ME71_XDF not set; skipped.");
+            return;
+        }
+
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        var stock = session.Working.Bytes.ToArray();
+        foreach (var s in Enum.GetValues<SettingSwitch>())
+        {
+            Assert.Null(SettingSwitches.Problem(session, s));
+            Assert.False(SettingSwitches.IsOn(session, s));
+        }
+
+        SettingSwitches.Set(session, SettingSwitch.MsrOff, true);
+        SettingSwitches.Set(session, SettingSwitch.AsrOff, true);
+        SettingSwitches.Set(session, SettingSwitch.ArmdOff, true);
+        Assert.Equal(3, session.ReadWorking("CWMSRCAN")[0, 0]);
+        Assert.All(Enumerable.Range(0, 4), c => Assert.Equal(255 * 40, session.ReadWorking("NASNOTKL")[0, c]));
+        var armd = session.ReadWorking("KFDMDARO");
+        var stockArmd = session.ReadStock("KFDMDARO");
+        for (var r = 0; r < armd.GetLength(0); r++)
+        {
+            Assert.True(armd[r, armd.GetLength(1) - 1] > 99.9);
+            Assert.Equal(stockArmd[r, 0], armd[r, 0]);
+        }
+        Assert.Equal(["CWMSRCAN", "KFDMDARO", "NASNOTKL"], session.Changes().Select(c => c.Name).Order().ToArray());
+
+        var result = SettingSwitches.SetSoftLaunchLimiter(session, 4000, 7200);
+        Assert.True(SettingSwitches.IsOn(session, SettingSwitch.SoftLaunchLimiter));
+        Assert.Equal(4000, session.ReadWorking("NMAX")[0, 0]);
+        Assert.Equal(7200, session.ReadWorking("NMAXOG")[0, 0]);
+        Assert.Equal(1.25, session.ReadWorking("VNMX")[0, 0]);
+        Assert.Equal(-48, session.ReadWorking("TMOTNMX")[0, 0]);
+        Assert.Equal(7500, session.ReadWorking("NMAXF")[0, 0]);
+        Assert.Equal(7200, SettingSwitches.EffectiveRevLimit(session));
+        Assert.Contains(result.Notes, n => n.Contains("NMAXF"));
+        Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Severity == Severity.Error && f.Map is "NMAXF" or "LaunchRPM");
+
+        SettingSwitches.Set(session, SettingSwitch.SoftLaunchLimiter, false);
+        Assert.Equal(7200, session.ReadWorking("NMAX")[0, 0]);
+        Assert.False(SettingSwitches.IsOn(session, SettingSwitch.SoftLaunchLimiter));
+        session.RevertToStock("NMAX");
+        session.RevertToStock("NMAXOG");
+        session.RevertToStock("NMAXF");
+        foreach (var s in new[] { SettingSwitch.MsrOff, SettingSwitch.AsrOff, SettingSwitch.ArmdOff })
+        {
+            SettingSwitches.Set(session, s, false);
+        }
+        Assert.Equal(stock, session.Working.Bytes.ToArray());
+    }
+
+    [Fact]
     public void LoadAxisPatchKeepsTimingAndAllowsLoadAbove191()
     {
         if (Paths() is not { } paths)

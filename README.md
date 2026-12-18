@@ -74,6 +74,12 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     function sheet, DEKON 40.10).
     Both are ordinary map edits: they show in the map list, are saved in profiles and can be turned back off.
     EVAP/N80 deletes are not offered.
+11. **Switches** (Car setup panel), settings-only, following the S4wiki recipes:
+    *MSR off* (CWMSRCAN bit 0), *ASR off* (NASNOTKL at maximum), *Anti-judder (ARMD) off at full throttle*
+    (KFDMDARO 50 % pedal column = 100 % in every gear) and *Soft launch limiter* (you enter the launch rpm for NMAX
+    and the redline for NMAXOG; VNMX 1.25 km/h, DNMAXH 50, ITNMXH 0, TMOTNMX -48 °C, TNMXH 655.35 s; NMAXF kept 300 rpm
+    above the redline). Rev-limit checks use the higher of NMAX and NMAXOG. Gear detection (NVQUOT) and EGT sensor
+    scaling are not switches: edit those maps under "All other maps" with your own values.
 
 ## Layout
 

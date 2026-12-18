@@ -54,15 +54,9 @@ public static class LinkedMaps
             }
         }
 
-        if (editedMap == "NMAX" && session.TryGetTable("NMAX", out _) && session.TryGetTable("NMAXF", out _))
+        if (editedMap is "NMAX" or "NMAXOG" && SettingSwitches.RaiseOverRev(session) is { } raised)
         {
-            var nmax = session.ReadWorking("NMAX")[0, 0];
-            var nmaxf = session.ReadWorking("NMAXF")[0, 0];
-            if (nmaxf < nmax + OverRevMarginRpm)
-            {
-                var stored = session.SetValue("NMAXF", 0, 0, nmax + OverRevMarginRpm);
-                updates.Add(new("NMAXF", $"raised to {stored:0} rpm, {OverRevMarginRpm:0} above the rev limit"));
-            }
+            updates.Add(new("NMAXF", raised.Replace("NMAXF raised", "raised")));
         }
 
         if (mirrorCamStates && cellDeltas.Count > 0)

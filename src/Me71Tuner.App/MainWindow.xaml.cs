@@ -121,6 +121,7 @@ public partial class MainWindow : Window
         LaunchButton.Content = _session?.AlNlsAddedThisSession == true ? "Remove 2-step / no-lift shift" : "Install 2-step / no-lift shift...";
         SyncPatchCombos();
         SyncDeletes();
+        SyncSwitches();
     }
 
     private void SyncDeletes()
@@ -170,6 +171,71 @@ public partial class MainWindow : Window
         HardwareDeletes.Set(_session, delete, on);
         AfterPatchChange();
         ShowMap(_selectedMap);
+    }
+
+    private (CheckBox Box, SettingSwitch Switch)[] SwitchBoxes() =>
+    [
+        (MsrOffBox, SettingSwitch.MsrOff),
+        (AsrOffBox, SettingSwitch.AsrOff),
+        (ArmdOffBox, SettingSwitch.ArmdOff),
+        (SoftLimiterBox, SettingSwitch.SoftLaunchLimiter),
+    ];
+
+    private void SyncSwitches()
+    {
+        foreach (var (box, sw) in SwitchBoxes())
+        {
+            var problem = _session is null ? null : SettingSwitches.Problem(_session, sw);
+            box.IsEnabled = _session is not null && problem is null;
+            box.IsChecked = _session is not null && problem is null && SettingSwitches.IsOn(_session, sw);
+            if (problem is not null)
+            {
+                box.ToolTip = "Not available with this definition: " + problem;
+            }
+        }
+    }
+
+    private void Switch_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var (box, sw) = SwitchBoxes().First(d => ReferenceEquals(d.Box, sender));
+        var on = box.IsChecked == true;
+        SwitchResult result;
+        try
+        {
+            if (on && sw == SettingSwitch.SoftLaunchLimiter)
+            {
+                var dialog = new SoftLimiterDialog(_session) { Owner = this };
+                if (dialog.ShowDialog() != true)
+                {
+                    box.IsChecked = false;
+                    return;
+                }
+                result = SettingSwitches.SetSoftLaunchLimiter(_session, dialog.LaunchRpm, dialog.RedlineRpm);
+            }
+            else
+            {
+                if (on && MessageBox.Show(this, SettingSwitches.Explanation(sw) + "\n\nTurn it on?", SettingSwitches.DisplayName(sw),
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                {
+                    box.IsChecked = false;
+                    return;
+                }
+                result = SettingSwitches.Set(_session, sw, on);
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            MessageBox.Show(this, ex.Message, SettingSwitches.DisplayName(sw), MessageBoxButton.OK, MessageBoxImage.Warning);
+            SyncSwitches();
+            return;
+        }
+        AfterPatchChange();
+        ShowMap(_selectedMap);
+        LinkedInfo.Text = string.Join(" ", result.Notes);
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
@@ -899,6 +965,8 @@ public partial class MainWindow : Window
     {
         RefreshTreeLabels();
         RefreshFindings();
+        SyncDeletes();
+        SyncSwitches();
     }
 
     private void Scale_Click(object sender, RoutedEventArgs e)

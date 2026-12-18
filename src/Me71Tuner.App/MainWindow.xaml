@@ -119,6 +119,15 @@
                         <CheckBox x:Name="N249Delete" Content="N249 diverter valve removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
                                   ToolTip="Sets N249's ESKONF bits to 11 (diagnosis not active), so a removed valve sets no fault code" />
 
+                        <TextBlock Text="Switches" FontWeight="SemiBold" Foreground="SteelBlue" Margin="0,8,0,2" />
+                        <CheckBox x:Name="MsrOffBox" Content="MSR off" IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                                  ToolTip="CWMSRCAN bit 0: ignore engine drag torque (MSR) requests from the ABS unit" />
+                        <CheckBox x:Name="AsrOffBox" Content="ASR (traction control) off" IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                                  ToolTip="NASNOTKL at maximum: no traction control torque cut" />
+                        <CheckBox x:Name="ArmdOffBox" Content="Anti-judder (ARMD) off at full throttle" IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                                  ToolTip="KFDMDARO last column (50 % pedal) set to 100 % in every gear" />
+                        <CheckBox x:Name="SoftLimiterBox" Content="Soft launch limiter..." IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                                  ToolTip="Standstill rev limit (NMAX) for launches, NMAXOG as the normal redline" />
                         <TextBlock Text="Tools" FontWeight="SemiBold" Foreground="SteelBlue" Margin="0,8,0,2" />
                         <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
                                 ToolTip="Add the community launch control and no-lift shift code to this file" />

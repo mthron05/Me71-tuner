@@ -103,6 +103,7 @@ public static class SafetyChecker
 
         CheckThrottleModel(session, findings);
         CheckLaunchAndShift(session, findings);
+        CheckSwitches(session, findings);
         CheckMapSensor(session, findings);
 
         return findings;
@@ -241,7 +242,7 @@ public static class SafetyChecker
         if (session.TryGetTable("LaunchRPM", out _) && session.TryGetTable("NMAX", out _))
         {
             var launch = session.ReadWorking("LaunchRPM")[0, 0];
-            var nmax = session.ReadWorking("NMAX")[0, 0];
+            var nmax = SettingSwitches.EffectiveRevLimit(session);
             if (launch >= nmax)
             {
                 findings.Add(new(Severity.Error, "LaunchRPM", $"Launch rpm ({launch:0}) must be below the rev limit ({nmax:0})."));
@@ -253,13 +254,33 @@ public static class SafetyChecker
         }
     }
 
+    private static void CheckSwitches(TuneSession session, List<SafetyFinding> findings)
+    {
+        if (SettingSwitches.IsOn(session, SettingSwitch.MsrOff) && session.ChangedCellCount("CWMSRCAN") > 0)
+        {
+            findings.Add(new(Severity.Warning, "CWMSRCAN", "MSR is off: nothing adds throttle to stop the rear wheels locking on a lift-off or downshift in the wet."));
+        }
+        if (SettingSwitches.IsOn(session, SettingSwitch.AsrOff) && session.ChangedCellCount("NASNOTKL") > 0)
+        {
+            findings.Add(new(Severity.Warning, "NASNOTKL", "ASR is off: no traction control torque cut and no ASR anti-stall. The ABS unit may still brake a spinning wheel (EDL) and show a warning."));
+        }
+        if (SettingSwitches.IsOn(session, SettingSwitch.SoftLaunchLimiter) && session.TryGetTable("NMAX", out _))
+        {
+            var launch = session.ReadWorking("NMAX")[0, 0];
+            if (launch > 5000)
+            {
+                findings.Add(new(Severity.Warning, "NMAX", $"Soft launch limit of {launch:0} rpm is high. More rpm at launch means more heat and drivetrain stress."));
+            }
+        }
+    }
+
     private static void CheckRevLimits(TuneSession session, SafetyLimits limits, List<SafetyFinding> findings)
     {
         if (!session.TryGetTable("NMAX", out _) || !session.TryGetTable("NMAXF", out _))
         {
             return;
         }
-        var nmax = session.ReadWorking("NMAX")[0, 0];
+        var nmax = SettingSwitches.EffectiveRevLimit(session);
         var nmaxStock = session.ReadStock("NMAX")[0, 0];
         var nmaxf = session.ReadWorking("NMAXF")[0, 0];
         if (nmaxf < nmax + limits.MinOverRevMarginRpm)
