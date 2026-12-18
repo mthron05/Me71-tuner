@@ -70,28 +70,51 @@ public partial class MainWindow : Window
         _settings.LastXdfPath = xdfDialog.FileName;
         _settings.Save();
 
+        if (session.OpenWarnings.Count > 0)
+        {
+            var go = MessageBox.Show(this,
+                "The file opened, but check these before you edit:\n\n- " + string.Join("\n- ", session.OpenWarnings)
+                + "\n\nKeep working with this file?",
+                "Check this file", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (go != MessageBoxResult.Yes)
+            {
+                return;
+            }
+        }
+
         _stockChecksumsVerified = false;
         if (Me7Sum() is { } tool)
         {
-            ChecksumStatus.Text = "Checking stock checksums...";
+            ChecksumStatus.Text = "Checking the base file's checksums...";
             try
             {
                 var result = await ChecksumGate.VerifyStockAsync(tool, binDialog.FileName);
                 if (!result.Ok)
                 {
-                    MessageBox.Show(this,
-                        "This file's checksums don't pass, so it isn't a clean stock file. Start from an untouched read of your ECU.\n\n" + result.Output,
-                        "Not a clean stock file", MessageBoxButton.OK, MessageBoxImage.Error);
-                    UpdateChecksumStatus();
-                    return;
+                    var go = MessageBox.Show(this,
+                        "This file's checksums don't pass. That's normal for a file that was edited without correcting them, "
+                        + "but it can also mean a bad or partial read.\n\nOpen it anyway? Saving from this app always corrects the checksums.\n\n"
+                        + result.Output,
+                        "Checksums don't pass", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (go != MessageBoxResult.Yes)
+                    {
+                        UpdateChecksumStatus();
+                        return;
+                    }
                 }
                 _stockChecksumsVerified = true;
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                MessageBox.Show(this, "ME7Sum couldn't run: " + ex.Message, "Checksum check failed", MessageBoxButton.OK, MessageBoxImage.Error);
-                UpdateChecksumStatus();
-                return;
+                var go = MessageBox.Show(this,
+                    "ME7Sum couldn't check this file: " + ex.Message + "\n\nOpen it anyway? Saving still runs ME7Sum to correct the checksums.",
+                    "Checksum check failed", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (go != MessageBoxResult.Yes)
+                {
+                    UpdateChecksumStatus();
+                    return;
+                }
+                _stockChecksumsVerified = true;
             }
         }
 
@@ -1294,7 +1317,7 @@ public partial class MainWindow : Window
             ? "Checksum tool missing (tools\\me7sum.exe): saving is disabled. Re-extract the whole zip, or set ME7Sum's location."
             : _session is null
                 ? (File.Exists(BundledMe7SumPath) ? "Checksums: built-in ME7Sum ready." : "ME7Sum ready.")
-                : _stockChecksumsVerified ? "Stock checksums verified." : "Stock checksums not checked yet: re-open the file.";
+                : _stockChecksumsVerified ? "Base file checked." : "Stock checksums not checked yet: re-open the file.";
     }
 
     private static string Axis(IReadOnlyList<double> axis, int index) =>

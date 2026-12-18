@@ -13,11 +13,12 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 
 ## What it does
 
-1. **Open** a stock 1 MB read of your ECU and the matching TunerPro `.xdf` definition for that exact software
-   version (for example `8D0907551M-0002`). The app refuses files that aren't an 8D0907551M, and definitions
-   made for another software version.
-2. **Checks the stock file's checksums** with ME7Sum. A file that doesn't pass is refused, because some
-   previously tuned files leave checksums wrong on purpose.
+1. **Open** any 1 MB ME7.1 file (a stock read, your own base file, or a previously tuned file) and the matching
+   TunerPro `.xdf` definition. Only a wrong file size is refused. A file with no ECU ID, another part number,
+   a software version that doesn't match the definition's title, or maps whose axes don't look right with this
+   definition opens with a warning you can accept.
+2. **Checks the base file's checksums** with ME7Sum. If they don't pass you're asked whether to open it anyway;
+   saving from the app always corrects the checksums and checks them again.
 3. **Edit** only the essential maps, grouped as load and boost request, boost control, fueling, timing,
    limiters and sensor scaling. Changed cells are highlighted; hover a cell to see its stock value.
 4. **Safety checks** run after every edit. Warnings (more timing than stock, load past 191%, boost past what

@@ -243,8 +243,10 @@ public sealed class TuneSession
     }
 
     /// <summary>
-    /// Opens a stock file. Fails if the file isn't a 1 MB image, or if the definition was made for another file.
-    /// Checksums are checked separately, see <see cref="Checksums.ChecksumGate"/>.
+    /// Opens any 1 MB ME7.1 file as the base for editing: stock, another software version or an already modified file.
+    /// Only a wrong size is refused. A missing or different part number, a software version that doesn't match the
+    /// definition, or maps that don't look right at the definition's addresses are listed in <see cref="OpenWarnings"/>
+    /// for you to judge. Checksums are checked separately, see <see cref="Checksums.ChecksumGate"/>.
     /// </summary>
     public static TuneSession Open(string stockPath, XdfDefinition definition)
     {
@@ -258,21 +260,63 @@ public sealed class TuneSession
             throw new InvalidDataException($"The definition describes a {definition.ImageSize:N0} byte image, but the file is {image.Length:N0} bytes.");
         }
 
+        var warnings = new List<string>();
         var id = image.FindIdentification();
-        if (id is null || !id.StartsWith("8D0907551M", StringComparison.Ordinal))
+        if (id is null)
         {
-            throw new InvalidDataException($"This file doesn't identify as an 8D0907551M (found: {id ?? "no ID"}).");
+            warnings.Add("No 8D0907551 part number was found in the file (it may have been changed or removed). Make sure the definition matches this file.");
+        }
+        else if (!id.StartsWith("8D0907551M", StringComparison.Ordinal))
+        {
+            warnings.Add($"The file identifies as {id}, not an 8D0907551M. Make sure the definition matches this file.");
         }
 
-        var version = TrailingVersion(id);
+        var version = id is null ? null : TrailingVersion(id);
         var defVersion = TrailingVersion(definition.Title);
         if (version is not null && defVersion is not null && version != defVersion)
         {
-            throw new InvalidDataException(
-                $"The file is software version {version} but the definition is for {defVersion}. Map addresses would be wrong.");
+            warnings.Add($"The file is software version {version} but the definition says {defVersion}. If the addresses differ, maps will read wrong values.");
         }
 
-        return new TuneSession(stockPath, image, definition, id);
+        var session = new TuneSession(stockPath, image, definition, id);
+        warnings.AddRange(session.DefinitionFitProblems());
+        session.OpenWarnings = warnings;
+        return session;
+    }
+
+    /// <summary>Things to double-check about this file and definition, found when it was opened.</summary>
+    public IReadOnlyList<string> OpenWarnings { get; private set; } = [];
+
+    /// <summary>
+    /// A quick test that the definition fits the file: axes of a few core maps must rise, as every real ME7 axis does.
+    /// Falling or flat axes usually mean the addresses are for a different software version.
+    /// </summary>
+    internal IReadOnlyList<string> DefinitionFitProblems()
+    {
+        var bad = new List<string>();
+        foreach (var name in new[] { "KFZW", "KFMIRL", "LDRXN", "MLHFM", "KFLDRL" })
+        {
+            if (!TryGetTable(name, out var table))
+            {
+                continue;
+            }
+            foreach (var (axis, count) in new[] { (table.XAxis, table.Columns), (table.YAxis, table.Rows) })
+            {
+                if (axis?.Data is null || count < 3)
+                {
+                    continue;
+                }
+                var values = MapValues.ReadAxis(Working, axis, count);
+                if (values.Any(double.IsNaN) || values.Zip(values.Skip(1)).Any(p => p.Second <= p.First))
+                {
+                    bad.Add(name);
+                    break;
+                }
+            }
+        }
+        return bad.Count == 0
+            ? []
+            : [$"These maps' axes don't rise at the definition's addresses: {string.Join(", ", bad.Distinct())}. The definition probably doesn't match this file's software version."];
     }
 
     public ResolvedMap Get(string name) =>

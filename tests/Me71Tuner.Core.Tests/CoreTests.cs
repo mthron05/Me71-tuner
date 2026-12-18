@@ -107,20 +107,22 @@ public class SessionAndSafetyTests
     }
 
     [Fact]
-    public void RefusesMismatchedSoftwareVersion()
+    public void WarnsAboutMismatchedSoftwareVersion()
     {
         var dir = TestRom.TempDir();
         var path = TestRom.WriteImage(dir, b => System.Text.Encoding.ASCII.GetBytes("0001").CopyTo(b, 0x1000 + TestRom.Id.Length - 4));
-        var ex = Assert.Throws<InvalidDataException>(() => TuneSession.Open(path, TestRom.Definition()));
-        Assert.Contains("0001", ex.Message);
+        var session = TuneSession.Open(path, TestRom.Definition());
+        Assert.Contains(session.OpenWarnings, w => w.Contains("0001"));
     }
 
     [Fact]
-    public void RefusesOtherEcus()
+    public void OpensFilesWithAnotherOrNoIdWithAWarning()
     {
         var dir = TestRom.TempDir();
-        var path = TestRom.WriteImage(dir, b => System.Text.Encoding.ASCII.GetBytes("8D0907551L").CopyTo(b, 0x1000));
-        Assert.Throws<InvalidDataException>(() => TuneSession.Open(path, TestRom.Definition()));
+        var other = TestRom.WriteImage(dir, b => System.Text.Encoding.ASCII.GetBytes("8D0907551L").CopyTo(b, 0x1000));
+        Assert.Contains(TuneSession.Open(other, TestRom.Definition()).OpenWarnings, w => w.Contains("8D0907551L"));
+        var none = TestRom.WriteImage(TestRom.TempDir(), b => System.Text.Encoding.ASCII.GetBytes("XXXXXXXXXX").CopyTo(b, 0x1000));
+        Assert.Contains(TuneSession.Open(none, TestRom.Definition()).OpenWarnings, w => w.Contains("No 8D0907551"));
     }
 
     [Fact]
