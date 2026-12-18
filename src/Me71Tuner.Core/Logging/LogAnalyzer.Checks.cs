@@ -256,7 +256,7 @@ public static partial class LogAnalyzer
         if (carHas5120 && !session.Pressure5120Installed && (maxBoost > double.MinValue || maxReq > double.MinValue))
         {
             findings.Add(new(LogSeverity.Info, "Sensor limit",
-                "The log comes from a 5120-patched ECU but the open file isn't patched, so the MAP sensor range wasn't checked. Open the file that is on the car to check it."));
+                "This log's pressures read at half value, which looks like a 5120-patched ECU, but the open file isn't patched. The MAP sensor range wasn't checked: open the file that was on the car when this log was taken."));
         }
         else if ((maxBoost > double.MinValue || maxReq > double.MinValue)
             && session.TryGetTable("DSLGRAD", out _) && session.TryGetTable("DSLOFS", out _))
