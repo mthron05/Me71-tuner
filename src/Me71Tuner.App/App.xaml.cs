@@ -24,7 +24,6 @@ public partial class App : Application
                 args.Handled = true;
                 Shutdown(1);
             };
-            StartupUri = null;
             base.OnStartup(e);
             var main = new MainWindow { SmokeTest = true };
             main.ContentRendered += (_, _) =>
@@ -37,6 +36,7 @@ public partial class App : Application
             return;
         }
         base.OnStartup(e);
+        new MainWindow().Show();
     }
 
     private static void OnWindowLoaded(object sender, RoutedEventArgs e)
