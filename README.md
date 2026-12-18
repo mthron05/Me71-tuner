@@ -70,7 +70,8 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 9. **Open NefMoto** with the saved file's path on the clipboard, to back up and then flash.
 10. **Sensor and valve deletes** (Car setup panel): *EGT sensors removed* sets CDATS = 0, CDATR = 0 and
     CATR = 0 (EGT sensor/regulation diagnosis and closed-loop EGT regulation off; modelled EGT protection is
-    unchanged). *N249 diverter valve removed* sets N249's two bits in ESKONF byte 5 to 11 ("not fitted").
+    unchanged). *N249 diverter valve removed* sets N249's two bits in ESKONF byte 5 to 11 ("diagnosis not active" per the Bosch
+    function sheet, DEKON 40.10).
     Both are ordinary map edits: they show in the map list, are saved in profiles and can be turned back off.
     EVAP/N80 deletes are not offered.
 
@@ -85,6 +86,9 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
   own categories (Bosch function codes such as PROKON get an English name). Entries that point at the same data as a
   core map, code-patch entries and the launch-control settings are left out. Changes to these maps are listed in the
   safety checks. German descriptions get a rough word-for-word English line.
+- **Bosch function sheet**: every map that the S4wiki-hosted English Bosch ME 7.3.1H function and data sheet
+  describes shows that description, its Bosch function and the PDF page (about 210 of the XDF's entries; the
+  sheet is for a non-turbo ME7 variant, so boost maps aren't in it). Help > Open the Bosch ME7 function sheet.
 - **Help** menu: Getting started (the usual order of work) and Map names and terms (how Bosch names are built, signal
   names, units).
 - Definitions that name LDRXN "LDRXN_1_A" (e.g. the 2019 community 8D0907551M XDF) are handled automatically.

@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Resources\function-sheet-labels.json" LogicalName="function-sheet-labels.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Me71Tuner.Core.Tests" />
   </ItemGroup>
 

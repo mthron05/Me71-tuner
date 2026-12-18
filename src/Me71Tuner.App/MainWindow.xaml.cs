@@ -157,8 +157,9 @@ public partial class MainWindow : Window
                     "(closed-loop EGT regulation off).\n\nThe ECU's modelled exhaust temperature and its component-protection " +
                     "enrichment are not changed. With the sensors gone, check your logged fueling at high load.\n\nTurn it on?",
                 _ =>
-                    "This sets N249's two bits in ESKONF (byte 5) to 11, which tells the ECU the output stage isn't fitted, " +
-                    "so it stops driving and diagnosing the valve.\n\nOnly do this if the valve is really removed or unplugged. Turn it on?",
+                    "This sets N249's two bits in ESKONF (byte 5) to 11. Per the Bosch function sheet (DEKON), 11 means " +
+                    "\"diagnosis not active\": no N249 fault code or check-engine light for the removed valve.\n\n" +
+                    "Only do this if the valve is really removed or unplugged. Turn it on?",
             };
             if (MessageBox.Show(this, text, HardwareDeletes.DisplayName(delete), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
@@ -178,6 +179,9 @@ public partial class MainWindow : Window
 
     private void HelpTerms_Click(object sender, RoutedEventArgs e) =>
         new HelpWindow("Map names and terms", MapHelp.NamingGuide) { Owner = this }.Show();
+
+    private void HelpSheet_Click(object sender, RoutedEventArgs e) =>
+        Process.Start(new ProcessStartInfo(FunctionSheet.Url) { UseShellExecute = true });
 
     protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
     {
@@ -222,7 +226,10 @@ public partial class MainWindow : Window
                 || map.Map.ChangeWhen.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || parentPath.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || (map.Map.IsExtra && MapHelp.RoughTranslation(map.Map.FixedTable!.Description) is { } english
-                    && english.Contains(query, StringComparison.OrdinalIgnoreCase));
+                    && english.Contains(query, StringComparison.OrdinalIgnoreCase))
+                || (FunctionSheet.Find(map.Map.TitleInDefinition) is { } sheet
+                    && (sheet.Description.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || (sheet.FunctionTitle?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)));
             item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             return visible;
         }
@@ -642,7 +649,7 @@ public partial class MainWindow : Window
         ToolTip = !map.IsAvailable
             ? map.Problem
             : map.Map.IsExtra
-                ? map.Map.Purpose
+                ? map.Map.Purpose + (FunctionSheet.Find(map.Map.TitleInDefinition) is { } sheet ? $"\nBosch: {sheet.Description}" : "")
                 : $"{map.Map.Purpose}. Change when: {map.Map.ChangeWhen}.",
     };
 
@@ -755,6 +762,12 @@ public partial class MainWindow : Window
             MapAxes.Text += $"\nRough English: {english}";
         }
         MapAxes.Text += $"\nAddress 0x{table.Data.Address:X}, {table.Data.ElementSizeBits}-bit, {table.Rows} x {table.Columns}.";
+        if (FunctionSheet.Find(table.Title) is { } sheet)
+        {
+            MapAxes.Text += $"\nBosch function sheet: {sheet.Description}."
+                + (sheet.Function is null ? "" : $" Function {sheet.Function}{(sheet.FunctionTitle is null ? "" : $" ({sheet.FunctionTitle})")}, PDF page {sheet.Page}.")
+                + " (ME7.3.1 sheet: background only, details can differ on the 2.7T.)";
+        }
 
         var session = _session;
         MapCell Cell(int r, int c) => new(working[r, c], stock[r, c], v =>

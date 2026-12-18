@@ -331,3 +331,18 @@ public class MapHelpTests
     }
 }
 
+
+public class FunctionSheetTests
+{
+    [Fact]
+    public void LooksUpLabelsIncludingXdfSuffixes()
+    {
+        Assert.True(FunctionSheet.LabelCount > 2000);
+        var kfzw = FunctionSheet.Find("KFZW");
+        Assert.NotNull(kfzw);
+        Assert.Equal("ZWGRU", kfzw!.Function);
+        Assert.Equal("configuration of power stage (actuators)", FunctionSheet.Find("ESKONF")!.Description);
+        Assert.Equal("KUMSRL", FunctionSheet.Find("KUMSRL (2)")!.Label);
+        Assert.Null(FunctionSheet.Find("NOT_A_LABEL_XYZ"));
+    }
+}

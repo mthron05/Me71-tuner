@@ -9,7 +9,9 @@ public enum HardwareDelete
     /// The modelled exhaust temperature and its component-protection enrichment stay as they are.</summary>
     EgtSensors,
 
-    /// <summary>N249 diverter (recirculation) valve: its ESKONF output stage set to 11, "not fitted".</summary>
+    /// <summary>N249 diverter (recirculation) valve: its ESKONF bit pair set to 11, "diagnosis not active"
+    /// (Bosch function sheet, DEKON 40.10: 00 = diagnosis with OBD fault storage ... 11 = diagnosis not active;
+    /// the first name listed for a byte is bits 7-6).</summary>
     N249,
 }
 
@@ -23,7 +25,7 @@ public static class HardwareDeletes
     /// <summary>ESKONF byte that holds N249 (description: "Byte5 HSH2 N249 EV2 N75", first name in the top bits).</summary>
     public const int N249Byte = 5;
 
-    /// <summary>N249's two bits in <see cref="N249Byte"/>; both set means "output stage not fitted".</summary>
+    /// <summary>N249's two bits in <see cref="N249Byte"/>; both set means "diagnosis not active".</summary>
     public const long N249Mask = 0x30;
 
     private static readonly string[] EgtMaps = ["CDATS", "CDATR", "CATR"];

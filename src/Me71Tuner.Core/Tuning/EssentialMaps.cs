@@ -122,7 +122,7 @@ public static class EssentialMaps
         new("CDATS", MapGroup.Deletes, "EGT sensor diagnosis on/off (1 = on, 0 = off)", "EGT sensors removed (use Deletes in the Setup panel)"),
         new("CDATR", MapGroup.Deletes, "EGT regulation diagnosis on/off (1 = on, 0 = off)", "EGT sensors removed (use Deletes in the Setup panel)"),
         new("CATR", MapGroup.Deletes, "EGT closed-loop regulation configuration byte", "EGT sensors removed (use Deletes in the Setup panel)"),
-        new("ESKONF", MapGroup.Deletes, "Output stage configuration: 2 bits per valve/relay; 11 = not fitted", "A valve such as N249 removed (use Deletes in the Setup panel)"),
+        new("ESKONF", MapGroup.Deletes, "Output stage diagnosis: 2 bits per valve/relay; 00 = full diagnosis, 11 = diagnosis off", "A valve such as N249 removed (use Deletes in the Setup panel)"),
 
         new("LaunchRPM", MapGroup.LaunchAndShift, "2-step: rpm held while the clutch is down and the car is stopped", "Setting launch rpm", PatchKind.AlNls),
         new("SpeedThreshold", MapGroup.LaunchAndShift, "2-step only works below this road speed", "Setting launch rpm", PatchKind.AlNls),

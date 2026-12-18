@@ -39,6 +39,7 @@
             <MenuItem Header="_Help">
                 <MenuItem Header="_Getting started" Click="HelpStart_Click" />
                 <MenuItem Header="_Map names and terms" Click="HelpTerms_Click" />
+                <MenuItem Header="Open the Bosch ME7 _function sheet (PDF, S4wiki)" Click="HelpSheet_Click" />
             </MenuItem>
         </Menu>
 
@@ -113,7 +114,7 @@
                         <CheckBox x:Name="EgtDelete" Content="EGT sensors removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
                                   ToolTip="Turns off EGT sensor and EGT regulation diagnosis (CDATS, CDATR) and closed-loop EGT regulation (CATR). Modelled EGT protection stays." />
                         <CheckBox x:Name="N249Delete" Content="N249 diverter valve removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
-                                  ToolTip="Marks the N249 output stage as not fitted in ESKONF, so the ECU stops driving and diagnosing it" />
+                                  ToolTip="Sets N249's ESKONF bits to 11 (diagnosis not active), so a removed valve sets no fault code" />
 
                         <TextBlock Text="Tools" FontWeight="SemiBold" Foreground="SteelBlue" Margin="0,8,0,2" />
                         <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
