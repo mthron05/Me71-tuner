@@ -12,7 +12,11 @@ public class CarSetupTests
         Assert.Equal(1.5, InjectorMath.FuelFactor(InjectorMath.E85Stoich), 6);
         Assert.Equal(InjectorMath.Krkte(1000, 3, 4) * 1.5, InjectorMath.Krkte(1000, 3, 4, 1, InjectorMath.FuelFactor(9.8)), 9);
         Assert.Throws<ArgumentOutOfRangeException>(() => InjectorMath.FuelFactor(20));
-        Assert.NotEmpty(new CarSetup { E85 = true, E85Stoich = 0 }.Validate());
+        Assert.NotEmpty(new CarSetup { E85 = true, EthanolPercent = 120 }.Validate());
+        Assert.Equal(9.8, InjectorMath.BlendStoich(85), 1);
+        Assert.Equal(14.7, InjectorMath.BlendStoich(0), 6);
+        Assert.Equal(9.0, InjectorMath.BlendStoich(100), 6);
+        Assert.InRange(InjectorMath.BlendStoich(10), 14.0, 14.2);
     }
 
     [Fact]

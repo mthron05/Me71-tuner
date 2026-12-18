@@ -223,6 +223,26 @@ public static class InjectorMath
     /// (roughly 9 to 11 for 51-83% ethanol), so the calculator lets you change it.</summary>
     public const double E85Stoich = 9.8;
 
+    /// <summary>Stoichiometric AFR of pure ethanol.</summary>
+    public const double EthanolStoich = 9.0;
+
+    private const double EthanolDensity = 0.789;
+    private const double GasolineDensity = 0.745;
+
+    /// <summary>Stoichiometric AFR of a gasoline/ethanol blend from its ethanol content in % by volume (what pump labels
+    /// and ethanol test kits give). The volume share is turned into a mass share with typical densities (ethanol 0.789,
+    /// gasoline 0.745 kg/l), then the two stoich values are mixed by mass: E85 gives about 9.8, E10 about 14.1.</summary>
+    public static double BlendStoich(double ethanolPercent)
+    {
+        if (ethanolPercent is < 0 or > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ethanolPercent), "Ethanol content must be 0 to 100%.");
+        }
+        var v = ethanolPercent / 100;
+        var massShare = v * EthanolDensity / ((v * EthanolDensity) + ((1 - v) * GasolineDensity));
+        return (massShare * EthanolStoich) + ((1 - massShare) * GasolineStoich);
+    }
+
     /// <summary>How much more fuel mass a fuel needs than gasoline for the same air: gasoline stoich ÷ the fuel's stoich
     /// (14.7 ÷ 9.8 = 1.5 for E85). KRKTE is multiplied by this.</summary>
     public static double FuelFactor(double fuelStoich)
