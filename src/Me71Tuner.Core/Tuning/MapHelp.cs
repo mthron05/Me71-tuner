@@ -26,6 +26,50 @@ public static partial class MapHelp
     /// <summary>Common German words in Bosch ME7 descriptions, longest first when applied.</summary>
     private static readonly (string German, string English)[] Words =
     [
+        ("Motortemperatur", "engine temperature"),
+        ("Öltemperatur", "oil temperature"),
+        ("Bedingung", "condition"),
+        ("Zyklusflag", "cycle flag"),
+        ("Überschreitung", "exceeded"),
+        ("Dauerklopfen", "constant knock"),
+        ("Klopfschutz", "knock protection"),
+        ("Bankindividueller", "bank-specific"),
+        ("Selektion", "selection"),
+        ("Ladedruckregelung", "boost control"),
+        ("Umgebungsdruck", "ambient pressure"),
+        ("Drucksensor", "pressure sensor"),
+        ("Fehlerpfad", "fault path"),
+        ("Fehlereintrag", "fault entry"),
+        ("Tastverhältnis", "duty cycle"),
+        ("Regelabweichung", "control error"),
+        ("Sollwert", "setpoint"),
+        ("Istwert", "actual value"),
+        ("Nockenwelle", "camshaft"),
+        ("Einlass", "intake"),
+        ("Einlaß", "intake"),
+        ("Auslass", "exhaust"),
+        ("Sekundärluft", "secondary air"),
+        ("Bandende", "end of line"),
+        ("Funktionsanforderung", "function request"),
+        ("Fehlerart", "fault type"),
+        ("Signalfehler", "signal fault"),
+        ("Ersatzwert", "substitute value"),
+        ("Plausfehler", "plausibility fault"),
+        ("Tester", "tester"),
+        ("Überladefehler", "overboost fault"),
+        ("Leck", "leak"),
+        ("vor", "before"),
+        ("hinter", "after"),
+        ("Kat", "catalyst"),
+        ("Sonde", "sensor"),
+        ("Heizung", "heater"),
+        ("Endstufe", "output stage"),
+        ("Errorflag", "error flag"),
+        ("Fehlerflag", "error flag"),
+        ("aktiv", "active"),
+        ("gesperrt", "locked"),
+        ("Zähler", "counter"),
+        ("Anzahl", "number of"),
         ("Abgastemperaturregelung", "exhaust gas temperature control"),
         ("Abgastemperatur", "exhaust gas temperature"),
         ("Bauteileschutz", "component protection"),
@@ -162,6 +206,62 @@ public static partial class MapHelp
         "  BTS  component protection (enrichment to protect the exhaust and turbos).\n\n" +
         "Units\n" +
         "  hPa = mbar.  % load (rl) is not % throttle.  °KW = degrees of crankshaft rotation.\n";
+
+    /// <summary>How ME7's torque-based structure ties the maps together, in plain words. Summarised from Bosch's
+    /// SAE paper 980801 ("A New Approach to Functional and Software Structure for Engine Management Systems - BOSCH ME7",
+    /// Gerhardt, Hönninger and Bischof, 1998) and mapped to ME7.1 labels.</summary>
+    public const string HowMe7Works =
+        "How ME7 decides what the engine does (torque-based structure)\n\n" +
+        "1. Torque requests. Everything that wants to change engine output asks for a torque (or an efficiency): the driver's pedal\n" +
+        "   (pedal maps such as KFPED), cruise control, idle control, the rev and speed limiters, ASR/MSR from the ABS unit,\n" +
+        "   the gearbox, component protection. The torque manager picks between them with min/max rules, so the lowest limiting\n" +
+        "   request wins. Driveability filters and the anti-judder function (ARMD) then smooth the result.\n\n" +
+        "2. Two paths turn the torque request into actuator outputs:\n" +
+        "   - Slow (air) path: the long-term torque becomes a requested cylinder charge (load, rlsol) through the inverse torque\n" +
+        "     map KFMIRL, then a throttle angle from the intake manifold model and, on a turbo engine, a boost request and wastegate\n" +
+        "     (N75) duty (LDRXN/KFLDHBN cap the load, LDRPID drives N75). It reacts in hundreds of milliseconds.\n" +
+        "   - Fast (spark/fuel) path: short torque cuts (gear shifts, traction control) are done by retarding timing or cutting\n" +
+        "     individual injectors within the next combustion, without touching the air path.\n" +
+        "   In normal driving all torque comes from the air path, so timing and lambda stay at your base calibration (KFZW/KFZW2,\n" +
+        "   lambda maps). If the air path delivers more than requested, the fast path pulls timing to make up the difference.\n\n" +
+        "3. Physical models. Calculated values are meant to match measurable ones: the manifold model turns MAF airflow into a\n" +
+        "   modelled manifold pressure (ps_w) and actual load (rl_w). That is why ps_w should sit just below real boost, and why a\n" +
+        "   wrong MAF scale throws off load, fueling and boost together.\n\n" +
+        "4. Mixture. A separate lambda manager combines the requests (base mixture, component protection, warm-up) into one\n" +
+        "   lambda target, then fuel is calculated from the actual load.\n\n" +
+        "5. Monitoring. A torque monitor compares the calculated torque (mibas) with the allowed torque (miszul) and cuts timing,\n" +
+        "   then fuel, if it is exceeded.\n\n" +
+        "What this means when tuning\n" +
+        "  - KFMIRL and KFMIOP are inverses of each other: keep them consistent (the app's linked maps do this), or the requested load\n" +
+        "    and the calculated torque disagree and torque monitoring or the fast path pulls timing.\n" +
+        "  - More boost comes from a higher requested load (KFMIRL, LDRXN, KFLDHBN), not from the boost PID maps; the PID only follows it.\n" +
+        "  - Timing pulled without knock usually means the torque structure is limiting (see the log checks).\n\n" +
+        "Source: Bosch, SAE paper 980801 (1998), summarised in the app's own words.\n";
+
+    private static readonly Dictionary<string, string> StructureNotes = new(StringComparer.Ordinal)
+    {
+        ["KFMIRL"] = "Torque structure: KFMIRL is the inverse torque map that turns the torque request into requested load (slow air path). Keep KFMIOP its inverse.",
+        ["KFMIOP"] = "Torque structure: KFMIOP turns load back into optimum torque; it must stay the inverse of KFMIRL or torque monitoring and timing reacts.",
+        ["KFZWOP"] = "Torque structure: KFZWOP is the optimum timing the torque model assumes; the gap between it and actual timing is how the fast path cuts torque.",
+        ["KFZWOP2"] = "Torque structure: KFZWOP2 is the optimum timing the torque model assumes (second cam state).",
+        ["LDRXN"] = "Torque structure: the air path's load request is capped here before it becomes a boost request.",
+        ["KFLDHBN"] = "Torque structure: caps the air path's load request by compressor pressure ratio.",
+        ["KFDMDARO"] = "Torque structure: part of the anti-judder (ARMD) driveability filtering applied after the torque manager.",
+        ["KFMIZUFIL"] = "Torque structure: allowed torque margin for the torque monitor (mibas vs miszul).",
+    };
+
+    /// <summary>A one-line note on where a map sits in ME7's torque structure, or null.</summary>
+    public static string? StructureNote(string title)
+    {
+        foreach (var c in FunctionSheet.Candidates(title))
+        {
+            if (StructureNotes.TryGetValue(c, out var note))
+            {
+                return note;
+            }
+        }
+        return null;
+    }
 
     /// <summary>The usual order of work, shown in Help.</summary>
     public const string GettingStarted =

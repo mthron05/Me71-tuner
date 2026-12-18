@@ -247,6 +247,19 @@ public partial class MainWindow : Window
     private void HelpTerms_Click(object sender, RoutedEventArgs e) =>
         new HelpWindow("Map names and terms", MapHelp.NamingGuide) { Owner = this }.Show();
 
+    private void HelpMe7_Click(object sender, RoutedEventArgs e) =>
+        new HelpWindow("How ME7 works", MapHelp.HowMe7Works) { Owner = this }.Show();
+
+    private void HelpSheets_Click(object sender, RoutedEventArgs e) =>
+        new HelpWindow("Bosch function sheets",
+            $"Map descriptions, functions and change impacts come from two Bosch function sheets:\n\n"
+            + $"1. {FunctionSheet.Source} (English, hosted by S4wiki). Help > Open the Bosch ME7 function sheet opens it.\n"
+            + $"2. {FunctionSheet.Source18T}. Used first for boost control (LDRPID, LDRLMX, LDTVMA, LDOB), the pressure sensors "
+            + "(GGDSAS), EGT control (ATR) and the other turbo functions the Alfa sheet doesn't have. Its descriptions of maps in your "
+            + "XDF were translated to English; other German text is shown with a rough word-by-word translation.\n\n"
+            + "How they differ from your 8D0907551M:\n" + FunctionSheet.Differences18T
+            + "\n\nPage numbers say which sheet they refer to.") { Owner = this }.Show();
+
     private void HelpSheet_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo(FunctionSheet.Url) { UseShellExecute = true });
 
@@ -852,13 +865,13 @@ public partial class MainWindow : Window
         if (FunctionSheet.Find(table.Title) is { } sheet)
         {
             MapAxes.Text += $"\nBosch function sheet: {sheet.Description}."
-                + (sheet.Function is null ? "" : $" Function {sheet.Function}{(sheet.FunctionTitle is null ? "" : $" ({sheet.FunctionTitle})")}, PDF page {sheet.Page}.")
-                + " (ME7.3.1 sheet: background only, details can differ on the 2.7T.)";
+                + (sheet.Function is null ? "" : $" Function {sheet.Function}{(sheet.FunctionTitle is null ? "" : $" ({sheet.FunctionTitle})")}, {sheet.PageText}.")
+                + (sheet.Sheet == SheetSource.Audi18T ? " (1.8T turbo sheet: background only, details can differ on the 2.7T.)" : " (ME7.3.1 sheet: background only, details can differ on the 2.7T.)");
         }
 
         if (ChangeImpact.Describe(table.Title) is { } impact)
         {
-            ImpactInfo.Text = impact + "\n\nFrom the ME7.3.1 (non-turbo) sheet: a guide to what to watch, details can differ on the 2.7T.";
+            ImpactInfo.Text = (MapHelp.StructureNote(table.Title) is { } note ? note + "\n\n" : "") + impact + "\n\nFrom the Bosch function sheets (Alfa 2.0 and 1.8T turbo): a guide to what to watch, details can differ on the 2.7T.";
             ImpactExpander.Visibility = Visibility.Visible;
         }
         AxisButton.IsEnabled = AxisEditor.Axis(_session, name, true) is not null || AxisEditor.Axis(_session, name, false) is not null;

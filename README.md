@@ -102,9 +102,14 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
   own categories (Bosch function codes such as PROKON get an English name). Entries that point at the same data as a
   core map, code-patch entries and the launch-control settings are left out. Changes to these maps are listed in the
   safety checks. German descriptions get a rough word-for-word English line.
-- **Bosch function sheet**: every map that the S4wiki-hosted English Bosch ME 7.3.1H function and data sheet
-  describes shows that description, its Bosch function and the PDF page (about 210 of the XDF's entries; the
-  sheet is for a non-turbo ME7 variant, so boost maps aren't in it). Help > Open the Bosch ME7 function sheet.
+- **Bosch function sheets**: map descriptions, the Bosch function and its PDF page come from two sheets: the
+  S4wiki-hosted English ME 7.3.1H sheet (Alfa 2.0, non-turbo) and the owner-supplied German ME7.1 Funktionsrahmen for
+  the Audi 1.8T 132 kW turbo, used first for boost control (LDRPID, LDRLMX, LDTVMA, LDOB), the pressure sensors, EGT
+  control and other turbo functions. 1.8T descriptions of maps in the XDF were translated to English; other German text
+  gets a rough word-by-word translation. Help > About the Bosch function sheets lists how the 1.8T differs from the 551M.
+- **How ME7 works**: Help > How ME7 works explains the torque-based structure (torque requests, air and spark paths,
+  physical models, torque monitoring), summarised from Bosch's SAE paper 980801, with a one-line note on maps such as
+  KFMIRL, KFMIOP, KFZWOP and LDRXN.
 - **What a change affects**: from the function sheet's parameter and signal tables, each map shows which Bosch
   function reads it, which signals that function computes (with their ME7Logger names) and which other functions use
   them. Tools > Change impact report does this for every edit at once and lists the signals to log.

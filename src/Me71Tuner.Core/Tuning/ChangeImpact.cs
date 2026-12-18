@@ -4,7 +4,10 @@ using System.Text.Json;
 namespace Me71Tuner.Core.Tuning;
 
 /// <summary>A Bosch function from the function sheet.</summary>
-public sealed record SheetFunction(string Code, string Title, int? Page);
+public sealed record SheetFunction(string Code, string Title, int? Page, SheetSource Sheet = SheetSource.Alfa)
+{
+    public string PageText => Page is null ? "" : $"PDF page {Page} of the {FunctionSheet.ShortName(Sheet)}";
+}
 
 /// <summary>A signal (RAM variable) a function computes; <see cref="LoggerName"/> is how ME7Logger names it.</summary>
 public sealed record SheetSignal(string Name, string Description, IReadOnlyList<SheetFunction> UsedBy)
@@ -17,12 +20,12 @@ public sealed record MapImpact(string Map, SheetFunction Function, IReadOnlyList
 
 /// <summary>
 /// Which ECU functions read each map, what they compute, and which functions use the result, from the
-/// parameter and variable tables of the Bosch ME 7.3.1H function sheet. That sheet is a non-turbo ME7 variant, so
-/// boost control and other turbo functions aren't in it; maps it doesn't list have no impact entry.
+/// parameter and variable tables of the Bosch ME 7.3.1H (Alfa 2.0) sheet merged with the ME7.1 1.8T turbo sheet,
+/// which adds boost control and the other turbo functions. Maps neither sheet lists have no impact entry.
 /// </summary>
 public static class ChangeImpact
 {
-    private sealed record Fn(string Title, int? Page, string[] Params, string[] In, string[] Out);
+    private sealed record Fn(string Title, int? Page, string[] Params, string[] In, string[] Out, SheetSource Sheet);
 
     private static readonly Lazy<(Dictionary<string, Fn> Functions, Dictionary<string, string> Variables,
         Dictionary<string, List<string>> ParamUsers, Dictionary<string, List<string>> Consumers)> Data = new(Load);
@@ -63,7 +66,7 @@ public static class ChangeImpact
         var sb = new StringBuilder();
         foreach (var impact in impacts)
         {
-            sb.Append($"Read by {impact.Function.Code} ({impact.Function.Title}), PDF page {impact.Function.Page}.");
+            sb.Append($"Read by {impact.Function.Code} ({impact.Function.Title}), {impact.Function.PageText}.");
             if (impact.AlsoUses.Count > 0)
             {
                 sb.Append($" Works together with {string.Join(", ", impact.AlsoUses.Select(a => a.Code))}.");
@@ -116,8 +119,9 @@ public static class ChangeImpact
         {
             sb.AppendLine();
         }
-        sb.AppendLine($"{changes.Count} changed map(s). Source: {FunctionSheet.Source}. It's a non-turbo ME7, so boost control maps have no entry here,");
-        sb.AppendLine("and details can differ on the 2.7T. Treat this as a guide to what to watch, not as rules.");
+        sb.AppendLine($"{changes.Count} changed map(s). Sources: {FunctionSheet.Source} and {FunctionSheet.Source18T} (preferred for boost and other turbo functions).");
+        sb.AppendLine(FunctionSheet.Differences18T);
+        sb.AppendLine("Treat this as a guide to what to watch, not as rules.");
         sb.AppendLine();
         var toLog = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var (name, cells) in changes)
@@ -147,7 +151,7 @@ public static class ChangeImpact
     }
 
     private static SheetFunction Function(string code) =>
-        Data.Value.Functions.TryGetValue(code, out var f) ? new SheetFunction(code, f.Title, f.Page) : new SheetFunction(code, "", null);
+        Data.Value.Functions.TryGetValue(code, out var f) ? new SheetFunction(code, f.Title, f.Page, f.Sheet) : new SheetFunction(code, "", null);
 
     private static (Dictionary<string, Fn>, Dictionary<string, string>, Dictionary<string, List<string>>, Dictionary<string, List<string>>) Load()
     {
@@ -164,13 +168,14 @@ public static class ChangeImpact
                 functions[f.Name] = new Fn(
                     v.GetProperty("t").GetString() ?? "",
                     v.GetProperty("p").ValueKind == JsonValueKind.Number ? v.GetProperty("p").GetInt32() : null,
-                    Arr(v, "params"), Arr(v, "in"), Arr(v, "out"));
+                    Arr(v, "params"), Arr(v, "in"), Arr(v, "out"),
+                    v.TryGetProperty("s", out var src) && src.GetString() == "t" ? SheetSource.Audi18T : SheetSource.Alfa);
             }
             foreach (var v in doc.RootElement.GetProperty("variables").EnumerateObject())
             {
                 var text = v.Value.GetString() ?? "";
                 // Index lines ("CAN (1124)") sometimes land in the variable tables; they aren't descriptions.
-                variables[v.Name] = System.Text.RegularExpressions.Regex.IsMatch(text, @"^[A-Z0-9]+ \(\s*\d+\)$") ? "" : text;
+                variables[v.Name] = System.Text.RegularExpressions.Regex.IsMatch(text, @"^[A-Z0-9]+ \(\s*\d+\)$") ? "" : FunctionSheet.English(text);
             }
         }
         var paramUsers = new Dictionary<string, List<string>>(StringComparer.Ordinal);

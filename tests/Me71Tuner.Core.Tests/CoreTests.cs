@@ -345,6 +345,19 @@ public class FunctionSheetTests
         Assert.Equal("KUMSRL", FunctionSheet.Find("KUMSRL (2)")!.Label);
         Assert.Null(FunctionSheet.Find("NOT_A_LABEL_XYZ"));
     }
+
+    [Fact]
+    public void BoostMapsComeFromTheTurboSheetInEnglish()
+    {
+        var imx = FunctionSheet.Find("KFLDIMX")!;
+        Assert.Equal(SheetSource.Audi18T, imx.Sheet);
+        Assert.Equal("LDRPID", imx.Function);
+        Assert.Equal("Boost PID I-term limit map", imx.Description);
+        Assert.Contains("1.8T", imx.PageText);
+        Assert.Equal("LDRLMX", FunctionSheet.Find("LDRXN_1_A")!.Function);
+        // Labels both sheets know keep the English Alfa description.
+        Assert.Equal(SheetSource.Alfa, FunctionSheet.Find("KFZW")!.Sheet);
+    }
 }
 
 public class AxisInterpolationTests
@@ -370,5 +383,13 @@ public class ChangeImpactTests
         Assert.Contains(impacts, i => i.Function.Code == "ZWGRU" && i.Outputs.Any(o => o.LoggerName == "zwgru"));
         Assert.Contains("ZWGRU", ChangeImpact.Describe("KFZW"));
         Assert.Empty(ChangeImpact.For("NOT_A_LABEL_XYZ"));
+    }
+
+    [Fact]
+    public void KfldimxFeedsTheWastegateDuty()
+    {
+        var impacts = ChangeImpact.For("KFLDIMX");
+        Assert.Contains(impacts, i => i.Function.Code == "LDRPID" && i.Function.Sheet == SheetSource.Audi18T
+            && i.Outputs.Any(o => o.LoggerName == "ldtv" && o.UsedBy.Any(f => f.Code == "LDTVMA")));
     }
 }
