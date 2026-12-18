@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources\function-sheet-labels.json" LogicalName="function-sheet-labels.json" />
+    <EmbeddedResource Include="Resources\function-sheet-graph.json" LogicalName="function-sheet-graph.json" />
   </ItemGroup>
 
   <ItemGroup>

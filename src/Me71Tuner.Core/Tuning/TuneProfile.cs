@@ -36,6 +36,9 @@ public sealed class TuneProfile
     /// <summary>Changed maps only: name -> rows of raw values.</summary>
     public Dictionary<string, long[][]> Maps { get; set; } = [];
 
+    /// <summary>Changed stored axes: "0x1A2B" address -> raw values.</summary>
+    public Dictionary<string, long[]> Axes { get; set; } = [];
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public static TuneProfile Capture(TuneSession session, string name, string notes = "")
@@ -57,6 +60,10 @@ public sealed class TuneProfile
             profile.Maps[map] = Enumerable.Range(0, table.Rows)
                 .Select(r => Enumerable.Range(0, table.Columns).Select(c => session.Working.ReadRaw(table.Data, r, c)).ToArray())
                 .ToArray();
+        }
+        foreach (var axis in session.ChangedAxes())
+        {
+            profile.Axes[$"0x{axis.Address:X}"] = Enumerable.Range(0, axis.Columns).Select(i => session.Working.ReadRaw(axis, 0, i)).ToArray();
         }
         return profile;
     }
@@ -110,6 +117,10 @@ public sealed class TuneProfile
         {
             session.RevertToStock(map.Map.Name);
         }
+        foreach (var axis in session.ChangedAxes())
+        {
+            session.RevertAxis(axis);
+        }
         if (session.AlNlsAddedThisSession)
         {
             session.RemoveAlNls();
@@ -129,6 +140,24 @@ public sealed class TuneProfile
             session.InstallLoadAxis();
         }
         session.SetMapSensor(MapSensor);
+
+        var axesByAddress = session.Maps.Where(m => m.IsAvailable)
+            .SelectMany(m => new[] { m.Table!.XAxis?.Data, m.Table.YAxis?.Data })
+            .OfType<Me71Tuner.Core.Xdf.EmbeddedData>()
+            .GroupBy(a => $"0x{a.Address:X}")
+            .ToDictionary(g => g.Key, g => g.First());
+        foreach (var (address, raw) in Axes)
+        {
+            if (!axesByAddress.TryGetValue(address, out var axis) || axis.Columns != raw.Length)
+            {
+                warnings.Add($"The axis at {address} isn't in this definition, so it was skipped.");
+                continue;
+            }
+            for (var i = 0; i < raw.Length; i++)
+            {
+                session.Working.WriteRaw(axis, 0, i, raw[i]);
+            }
+        }
 
         foreach (var (name, rows) in Maps)
         {

@@ -64,6 +64,13 @@ public static class SafetyChecker
                 $"You changed {extrasChanged.Count} map(s) outside the core tuning list: {string.Join(", ", extrasChanged.Take(12))}{(extrasChanged.Count > 12 ? ", ..." : "")}. Double-check what each one does."));
         }
 
+        foreach (var axis in session.ChangedAxes())
+        {
+            findings.Add(new(Severity.Warning, "(axis)",
+                $"The axis at 0x{axis.Address:X} changed, so these maps now apply at different rpm/load points: " +
+                $"{string.Join(", ", AxisEditor.Users(session, axis).Select(u => u.Map).Distinct())}. Check each of them."));
+        }
+
         CheckLoadLimit(session, limits, findings);
         CheckMapSensorRange(session, limits, findings);
         CheckRevLimits(session, limits, findings);

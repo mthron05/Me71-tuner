@@ -89,6 +89,16 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 - **Bosch function sheet**: every map that the S4wiki-hosted English Bosch ME 7.3.1H function and data sheet
   describes shows that description, its Bosch function and the PDF page (about 210 of the XDF's entries; the
   sheet is for a non-turbo ME7 variant, so boost maps aren't in it). Help > Open the Bosch ME7 function sheet.
+- **What a change affects**: from the function sheet's parameter and signal tables, each map shows which Bosch
+  function reads it, which signals that function computes (with their ME7Logger names) and which other functions use
+  them. Tools > Change impact report does this for every edit at once and lists the signals to log.
+- **Axis editing** (Edit axes..., or typing into an axis entry): ME7 stores each axis once and every map pointing at
+  it shares it, so all of those maps are listed and, by default, re-interpolated onto the new breakpoints so they keep
+  their values at every rpm/load point inside the old range. Axes must keep rising. Axis changes are saved in profiles
+  and listed in the safety checks.
+- **Logs from a 5120 car**: when ambient pressure reads about half its real value (a 5120-patched ECU logged with an
+  unpatched logger definition), every pressure is doubled before analysis and the log notes it. Boost and load
+  shortfalls are only counted after the turbos spool, and a request that suddenly drops isn't counted as overshoot.
 - **Help** menu: Getting started (the usual order of work) and Map names and terms (how Bosch names are built, signal
   names, units).
 - Definitions that name LDRXN "LDRXN_1_A" (e.g. the 2019 community 8D0907551M XDF) are handled automatically.

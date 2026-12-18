@@ -724,6 +724,8 @@ public partial class MainWindow : Window
         MapGrid.ItemsSource = null;
         RevertButton.IsEnabled = false;
         ScaleButton.IsEnabled = false;
+        AxisButton.IsEnabled = false;
+        ImpactExpander.Visibility = Visibility.Collapsed;
 
         if (_session is null || name is null)
         {
@@ -769,10 +771,43 @@ public partial class MainWindow : Window
                 + " (ME7.3.1 sheet: background only, details can differ on the 2.7T.)";
         }
 
+        if (ChangeImpact.Describe(table.Title) is { } impact)
+        {
+            ImpactInfo.Text = impact + "\n\nFrom the ME7.3.1 (non-turbo) sheet: a guide to what to watch, details can differ on the 2.7T.";
+            ImpactExpander.Visibility = Visibility.Visible;
+        }
+        AxisButton.IsEnabled = AxisEditor.Axis(_session, name, true) is not null || AxisEditor.Axis(_session, name, false) is not null;
+        var axisUsers = AxisEditor.Users(_session, table.Data);
+        if (axisUsers.Count > 0)
+        {
+            MapAxes.Text += $"\nThis is an axis used by {string.Join(", ", axisUsers.Select(u => u.Map).Distinct())}. Changing it re-interpolates those maps.";
+        }
+
         var session = _session;
         MapCell Cell(int r, int c) => new(working[r, c], stock[r, c], v =>
         {
             var old = session.ReadWorking(name)[r, c];
+            if (axisUsers.Count > 0)
+            {
+                // An axis listed as its own entry: change it through the axis path so every map using it follows.
+                try
+                {
+                    var result = AxisEditor.SetAxisTableCell(session, table, table.Rows == 1 ? c : r, v, reinterpolate: true);
+                    if (result is not null)
+                    {
+                        LinkedInfo.Text = $"Axis shared by {string.Join(", ", result.Users.Select(u => u.Map).Distinct())}"
+                            + (result.Reinterpolated.Count > 0 ? $"; re-interpolated {string.Join(", ", result.Reinterpolated)}" : "")
+                            + (result.Notes.Count > 0 ? ". " + string.Join(" ", result.Notes) : "");
+                        RefreshTreeLabels();
+                        return result.Values[table.Rows == 1 ? c : r];
+                    }
+                }
+                catch (ArgumentException ex)
+                {
+                    MessageBox.Show(this, ex.Message, "Axis not changed", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return old;
+                }
+            }
             var stored = session.SetValue(name, r, c, v);
             ApplyLinked(name, [(r, c, stored - old)]);
             return stored;
@@ -904,6 +939,31 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"{clipped} cells couldn't take the new value (out of the storable range) and were left as they were.",
                 "Scale map", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private void Axis_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null || _selectedMap is null)
+        {
+            return;
+        }
+        var dialog = new AxisDialog(_session, _selectedMap) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+        ShowMap(_selectedMap);
+        LinkedInfo.Text = dialog.Summary;
+        OnMapEdited();
+    }
+
+    private void ImpactReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        new HelpWindow("Change impact report", ChangeImpact.Report(_session)) { Owner = this }.Show();
     }
 
     private void Revert_Click(object sender, RoutedEventArgs e)

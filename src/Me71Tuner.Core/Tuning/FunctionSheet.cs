@@ -48,7 +48,7 @@ public static partial class FunctionSheet
     public static string? FunctionTitle(string function) =>
         Data.Value.Functions.TryGetValue(function, out var title) ? title : null;
 
-    private static IEnumerable<string> Candidates(string title)
+    internal static IEnumerable<string> Candidates(string title)
     {
         var t = Suffix().Replace(title.Trim(), "").Replace(' ', '_').ToUpperInvariant();
         yield return t;

@@ -346,3 +346,29 @@ public class FunctionSheetTests
         Assert.Null(FunctionSheet.Find("NOT_A_LABEL_XYZ"));
     }
 }
+
+public class AxisInterpolationTests
+{
+    [Fact]
+    public void BilinearLookupHoldsEdgesAndInterpolatesInside()
+    {
+        var grid = new double[,] { { 0, 10 }, { 20, 30 } };
+        double[] x = [0, 10];
+        double[] y = [100, 200];
+        Assert.Equal(15, AxisEditor.Interpolate(grid, x, y, 150, 5), 6);
+        Assert.Equal(0, AxisEditor.Interpolate(grid, x, y, 50, -5), 6);
+        Assert.Equal(30, AxisEditor.Interpolate(grid, x, y, 999, 99), 6);
+    }
+}
+
+public class ChangeImpactTests
+{
+    [Fact]
+    public void KfzwFeedsTheBasicIgnitionAngle()
+    {
+        var impacts = ChangeImpact.For("KFZW");
+        Assert.Contains(impacts, i => i.Function.Code == "ZWGRU" && i.Outputs.Any(o => o.LoggerName == "zwgru"));
+        Assert.Contains("ZWGRU", ChangeImpact.Describe("KFZW"));
+        Assert.Empty(ChangeImpact.For("NOT_A_LABEL_XYZ"));
+    }
+}

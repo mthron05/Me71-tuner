@@ -39,6 +39,21 @@ public sealed class LogFile
     /// <summary>Full path of the file the log was read from, when it came from a file.</summary>
     public string? FilePath { get; private init; }
 
+    /// <summary>
+    /// True when the log's pressures were doubled on load. A car running the 5120 patch, logged with a logger
+    /// definition made for an unpatched file, logs every pressure at half its real value (ambient reads ~490 mbar).
+    /// </summary>
+    public bool PressuresDoubled { get; private set; }
+
+    /// <summary>Pressure variables that the 5120 patch halves.</summary>
+    internal static readonly string[] PressureColumns =
+    [
+        "pu", "pu_w", "pus", "pus_w", "plsol", "plsol_w", "pvdkds", "pvdkds_w", "pvdks", "pvdks_w", "pvdk", "pvdk_w",
+        "ps", "ps_w", "pssol", "pssol_w", "psrlmx_w", "BaroPressure", "BoostPressureDesired", "BoostPressureActual",
+    ];
+
+    private static readonly string[] AmbientColumns = ["pus_w", "pus", "pu_w", "pu", "BaroPressure", "AmbientPressure"];
+
     /// <summary>Variable names from the header row, in column order.</summary>
     public IReadOnlyList<string> Columns { get; }
 
@@ -98,6 +113,39 @@ public sealed class LogFile
         Samples = other.Samples;
         _columnIndex = other._columnIndex;
         FilePath = filePath;
+        PressuresDoubled = other.PressuresDoubled;
+    }
+
+    /// <summary>
+    /// Ambient pressure can't really be 300-700 mbar (that's above 3,000 m altitude), so such a log came from a
+    /// 5120-patched ECU with an unpatched logger definition: double every pressure column.
+    /// </summary>
+    private void FixHalvedPressures()
+    {
+        var ambient = IndexOfAny(AmbientColumns);
+        if (ambient < 0)
+        {
+            return;
+        }
+        var values = Samples.Select(r => r[ambient]).Where(v => !double.IsNaN(v) && v > 0).OrderBy(v => v).ToList();
+        if (values.Count == 0)
+        {
+            return;
+        }
+        var median = values[values.Count / 2];
+        if (median is < 300 or > 700)
+        {
+            return;
+        }
+        var columns = PressureColumns.Select(IndexOf).Where(i => i >= 0).Distinct().ToList();
+        foreach (var row in Samples)
+        {
+            foreach (var c in columns)
+            {
+                row[c] *= 2;
+            }
+        }
+        PressuresDoubled = true;
     }
 
     public static LogFile Parse(IReadOnlyList<string> lines, string source = "log")
@@ -144,7 +192,9 @@ public sealed class LogFile
             }
             rows.Add(row);
         }
-        return new LogFile(source, names, extra, rows);
+        var log = new LogFile(source, names, extra, rows);
+        log.FixHalvedPressures();
+        return log;
     }
 
     private static char DetectDelimiter(IReadOnlyList<string> lines)

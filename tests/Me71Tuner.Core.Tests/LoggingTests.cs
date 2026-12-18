@@ -269,3 +269,30 @@ public class PidHelperTests
         Assert.False(filled[0, 1]);
     }
 }
+
+public class HalvedPressureTests
+{
+    [Fact]
+    public void LogsFromA5120EcuWithAStockDefinitionAreDoubled()
+    {
+        var lines = new[]
+        {
+            "TimeStamp, nmot, pu, plsol, pvdkds_w, wped_w",
+            "0.00, 3000, 485, 1000, 990, 100",
+            "0.05, 3100, 486, 1100, 1095, 100",
+        };
+        var log = LogFile.Parse(lines);
+        Assert.True(log.PressuresDoubled);
+        Assert.Equal(970, log.Samples[0][log.IndexOf("pu")]);
+        Assert.Equal(2000, log.Samples[0][log.IndexOf("plsol")]);
+        Assert.Equal(3000, log.Samples[0][log.IndexOf("nmot")]);
+    }
+
+    [Fact]
+    public void NormalLogsAreLeftAlone()
+    {
+        var log = LogFile.Parse(["TimeStamp, nmot, pu", "0.00, 3000, 985"]);
+        Assert.False(log.PressuresDoubled);
+        Assert.Equal(985, log.Samples[0][log.IndexOf("pu")]);
+    }
+}

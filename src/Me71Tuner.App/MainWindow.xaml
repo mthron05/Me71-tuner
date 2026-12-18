@@ -28,6 +28,9 @@
                 <MenuItem Header="_Injector calculator..." Click="Injector_Click" IsEnabled="{Binding IsEnabled, ElementName=InjectorButton}" />
                 <MenuItem Header="_Scale selected map by %..." Click="Scale_Click" IsEnabled="{Binding IsEnabled, ElementName=ScaleButton}" />
                 <MenuItem Header="_Revert selected map to stock" Click="Revert_Click" IsEnabled="{Binding IsEnabled, ElementName=RevertButton}" />
+                <MenuItem Header="Edit selected map's _axes..." Click="Axis_Click" IsEnabled="{Binding IsEnabled, ElementName=AxisButton}" />
+                <Separator />
+                <MenuItem Header="Change _impact report..." Click="ImpactReport_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveProfileButton}" />
             </MenuItem>
             <MenuItem Header="_Settings">
                 <MenuItem Header="Update _linked maps" IsCheckable="True" IsChecked="{Binding IsChecked, ElementName=AutoLinked, Mode=TwoWay}" />
@@ -153,11 +156,18 @@
                         <Button x:Name="ScaleButton" DockPanel.Dock="Right" Content="Scale map by %..." Click="Scale_Click" IsEnabled="False" Padding="8,2" Margin="6,0,0,0"
                                 ToolTip="Multiply every cell of this map by the same percentage, for example to change a PID gain" />
                         <Button x:Name="RevertButton" DockPanel.Dock="Right" Content="Revert map to stock" Click="Revert_Click" IsEnabled="False" Padding="8,2" />
+                        <Button x:Name="AxisButton" DockPanel.Dock="Right" Content="Edit axes..." Click="Axis_Click" IsEnabled="False" Padding="8,2" Margin="0,0,6,0"
+                                ToolTip="Change this map's breakpoints; every map sharing the axis follows and is re-interpolated" />
                         <TextBlock x:Name="MapTitle" FontSize="18" FontWeight="SemiBold" Text="Open a stock file to start" />
                     </DockPanel>
                     <TextBlock x:Name="MapDescription" TextWrapping="Wrap" Foreground="Gray" />
                     <TextBlock x:Name="MapAxes" TextWrapping="Wrap" Foreground="Gray" />
                     <TextBlock x:Name="LinkedInfo" TextWrapping="Wrap" Foreground="SteelBlue" />
+                    <Expander x:Name="ImpactExpander" Header="What changing this map affects (Bosch function sheet)" IsExpanded="False" Margin="0,4,0,0" Visibility="Collapsed">
+                        <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="ImpactInfo" TextWrapping="Wrap" Margin="4" />
+                        </ScrollViewer>
+                    </Expander>
                 </StackPanel>
 
                 <DataGrid x:Name="MapGrid" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"

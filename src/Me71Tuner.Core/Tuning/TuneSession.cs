@@ -353,9 +353,8 @@ public sealed class TuneSession
     public bool HasChangesOutsideEssentialMaps()
     {
         var allowed = new bool[Stock.Length];
-        foreach (var map in Maps.Where(m => m.IsAvailable))
+        foreach (var data in EditableRegions())
         {
-            var data = map.Table!.Data;
             for (var r = 0; r < data.Rows; r++)
             {
                 for (var c = 0; c < data.Columns; c++)
@@ -379,6 +378,54 @@ public sealed class TuneSession
             }
         }
         return false;
+    }
+
+    /// <summary>The data of every available map plus the stored axes those maps read (axes can be edited too).</summary>
+    public IEnumerable<EmbeddedData> EditableRegions()
+    {
+        foreach (var map in Maps.Where(m => m.IsAvailable))
+        {
+            yield return map.Table!.Data;
+            if (map.Table.XAxis?.Data is { } x)
+            {
+                yield return x;
+            }
+            if (map.Table.YAxis?.Data is { } y)
+            {
+                yield return y;
+            }
+        }
+    }
+
+    /// <summary>Stored axes (by address) whose values differ from the baseline.</summary>
+    public IReadOnlyList<EmbeddedData> ChangedAxes()
+    {
+        var seen = new HashSet<int>();
+        var changed = new List<EmbeddedData>();
+        foreach (var map in Maps.Where(m => m.IsAvailable))
+        {
+            foreach (var axis in new[] { map.Table!.XAxis?.Data, map.Table.YAxis?.Data })
+            {
+                if (axis is null || !seen.Add(axis.Address))
+                {
+                    continue;
+                }
+                if (Enumerable.Range(0, axis.Columns).Any(i => Working.ReadRaw(axis, 0, i) != Baseline.ReadRaw(axis, 0, i)))
+                {
+                    changed.Add(axis);
+                }
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>Puts a stored axis back to its baseline values (maps' values are left as they are).</summary>
+    public void RevertAxis(EmbeddedData axis)
+    {
+        for (var i = 0; i < axis.Columns; i++)
+        {
+            Working.WriteRaw(axis, 0, i, Baseline.ReadRaw(axis, 0, i));
+        }
     }
 
     private XdfTable RequireTable(string name)

@@ -52,6 +52,12 @@ public sealed record LogAnalysisOptions
 
     public double BoostOvershootHpa { get; init; } = 100;
 
+    /// <summary>Boost within this of the request counts as on target (also marks the end of spool-up).</summary>
+    public double BoostOnTargetHpa { get; init; } = 50;
+
+    /// <summary>MAF voltages below this (engine off or stalling) are ignored for MAF scaling.</summary>
+    public double MafMinVolts { get; init; } = 0.5;
+
     public double BoostShortfallHpa { get; init; } = 150;
 
     public double LoadShortfallPercent { get; init; } = 10;
@@ -113,6 +119,14 @@ public static class LogAnalyzer
 
         AnalyzeKnock(session, views, options, findings, edits);
         AnalyzeFuel(session, views, options, findings, edits);
+        var doubled = views.Where(v => v.Log.PressuresDoubled).Select(v => v.Log.Source).ToList();
+        if (doubled.Count > 0)
+        {
+            findings.Add(new(LogSeverity.Info, "Pressures",
+                $"{string.Join(", ", doubled)}: ambient pressure was logged at about half its real value, which happens when a " +
+                "5120-patched ECU is logged with a logger definition for an unpatched file. All pressures were doubled before analysis. " +
+                "Use a 5120-scaled logger definition to log real values."));
+        }
         AnalyzeBoostAndLoad(views, options, findings);
         var boost = BoostAnalyzer.Analyze(logList, options.WotPedalPercent, onTargetHpa: 50);
         AddBoostControlFindings(boost, options, findings);
@@ -221,10 +235,12 @@ public static class LogAnalyzer
             var target = v.Index(LambdaRequested);
             hadTrims |= fr >= 0;
             hadWideband |= wide >= 0 && target >= 0;
+            var rpmCol = v.Index(Rpm);
             foreach (var s in v.Log.Samples)
             {
                 var bin = (int)Math.Floor(s[uhfm] / o.MafBinVolts);
-                if (double.IsNaN(s[uhfm]))
+                // Engine off or barely turning: the MAF reads nothing useful and trims are stale.
+                if (double.IsNaN(s[uhfm]) || s[uhfm] < o.MafMinVolts || (rpmCol >= 0 && !(s[rpmCol] >= 400)))
                 {
                     continue;
                 }
@@ -354,20 +370,36 @@ public static class LogAnalyzer
             {
                 continue;
             }
+            var hasBoost = act >= 0 && req >= 0;
+            // Within each full-throttle stretch, boost below the request before it first reaches it is turbo spool,
+            // not a fault; only count shortfalls (boost and load) after that point.
+            var spooled = false;
+            var lastReq = double.NaN;
             foreach (var s in v.Log.Samples)
             {
                 if (s[pedal] < o.WotPedalPercent || double.IsNaN(s[rpm]))
                 {
+                    spooled = false;
+                    lastReq = double.NaN;
                     continue;
                 }
                 var bin = (int)Math.Round(s[rpm] / 500) * 500;
-                if (act >= 0 && req >= 0 && !double.IsNaN(s[act]) && !double.IsNaN(s[req]))
+                var onTarget = true;
+                if (hasBoost && !double.IsNaN(s[act]) && !double.IsNaN(s[req]))
                 {
                     var d = s[act] - s[req];
-                    var p = boost.GetValueOrDefault(bin, (0, double.MinValue, 0));
-                    boost[bin] = (p.Sum + d, Math.Max(p.Max, d), p.Count + 1);
+                    spooled |= d >= -o.BoostOnTargetHpa;
+                    // A request that just collapsed (gear change, limiter, lift) isn't an overshoot.
+                    var requestDropped = !double.IsNaN(lastReq) && lastReq - s[req] > 200;
+                    lastReq = s[req];
+                    if (spooled && !requestDropped)
+                    {
+                        var p = boost.GetValueOrDefault(bin, (0, double.MinValue, 0));
+                        boost[bin] = (p.Sum + d, Math.Max(p.Max, d), p.Count + 1);
+                    }
+                    onTarget = spooled && Math.Abs(d) <= o.BoostOnTargetHpa * 2;
                 }
-                if (rl >= 0 && rlsol >= 0 && !double.IsNaN(s[rl]) && !double.IsNaN(s[rlsol]))
+                if (onTarget && rl >= 0 && rlsol >= 0 && !double.IsNaN(s[rl]) && !double.IsNaN(s[rlsol]))
                 {
                     var p = load.GetValueOrDefault(bin);
                     load[bin] = (p.Sum + (s[rl] - s[rlsol]), p.Count + 1);
@@ -376,7 +408,7 @@ public static class LogAnalyzer
         }
         if (boost.Count == 0)
         {
-            findings.Add(new(LogSeverity.Info, "Boost", "No full-throttle samples with actual and requested boost (pvdks_w, pssol_w)."));
+            findings.Add(new(LogSeverity.Info, "Boost", "No full-throttle samples with actual and requested boost (pvdks_w, pssol_w) after the turbos spooled."));
         }
         else
         {
@@ -391,7 +423,7 @@ public static class LogAnalyzer
             if (under.Count > 0)
             {
                 findings.Add(new(LogSeverity.Warning, "Boost",
-                    "Boost falls short of the request at " +
+                    "After spool-up, boost falls short of the request at " +
                     string.Join(", ", under.Select(b => $"{b.Key} rpm ({b.Value.Sum / b.Value.Count:0} hPa)")) + ". Check for boost leaks, wastegate duty (ldtvm) and KFLDRL."));
             }
             if (over.Count == 0 && under.Count == 0)
@@ -403,7 +435,7 @@ public static class LogAnalyzer
         if (shortLoad.Count > 0)
         {
             findings.Add(new(LogSeverity.Warning, "Load",
-                "Actual load is well under requested load at " +
+                "With boost on target, actual load is well under requested load at " +
                 string.Join(", ", shortLoad.Select(b => $"{b.Key} rpm ({b.Value.Sum / b.Value.Count:0.#}%)")) + "."));
         }
     }

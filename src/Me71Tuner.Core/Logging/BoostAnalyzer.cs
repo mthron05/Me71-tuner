@@ -172,6 +172,7 @@ public static class BoostAnalyzer
         var atLimit = 0;
         var withI = 0;
         var n = 0;
+        var lastReq = double.NaN;
         for (var k = k0; k <= k1; k++)
         {
             var a = v(k, act);
@@ -182,11 +183,14 @@ public static class BoostAnalyzer
             }
             n++;
             var over = a - r;
+            // A request that just collapsed (gear change, limiter, lift) isn't an overshoot.
+            var requestDropped = !double.IsNaN(lastReq) && lastReq - r > 200;
+            lastReq = r;
             if (spool is null && over >= -onTargetHpa)
             {
                 spool = v(k, rpm);
             }
-            if (spool is not null)
+            if (spool is not null && !requestDropped)
             {
                 if (over > maxOver)
                 {

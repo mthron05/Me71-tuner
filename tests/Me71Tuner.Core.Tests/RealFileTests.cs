@@ -250,6 +250,54 @@ public class RealFileTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ChangingASharedAxisReinterpolatesEveryMapUsingIt()
+    {
+        if (Paths() is not { } paths)
+        {
+            output.WriteLine("ME71_STOCK_BIN / ME71_XDF not set; skipped.");
+            return;
+        }
+
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        var axis = AxisEditor.Axis(session, "KFZW", xAxis: false)!;
+        var users = AxisEditor.Users(session, axis.Data!).Select(u => u.Map).ToList();
+        Assert.Contains("KFZW", users);
+        Assert.Contains("KFZW2", users);
+
+        var y = session.YAxis("KFZW").ToArray();
+        var before = session.ReadWorking("KFZW");
+        var moved = y.ToArray();
+        moved[5] = y[4] + ((y[5] - y[4]) / 3);
+        var result = AxisEditor.SetMapAxis(session, "KFZW", xAxis: false, moved, reinterpolate: true);
+
+        Assert.Contains("KFZW", result.Reinterpolated);
+        Assert.Contains("KFZW2", result.Reinterpolated);
+        Assert.Equal(result.Values, session.YAxis("KFZW2"));
+        Assert.False(session.HasChangesOutsideEssentialMaps());
+        Assert.Single(session.ChangedAxes());
+
+        // Row 5 now sits a third of the way from row 4 to the old row 5, so its values do too (within one storage step).
+        var after = session.ReadWorking("KFZW");
+        var at = session.YAxis("KFZW")[5];
+        var f = (at - y[4]) / (y[5] - y[4]);
+        for (var c = 0; c < after.GetLength(1); c++)
+        {
+            Assert.InRange(after[5, c], before[4, c] + ((before[5, c] - before[4, c]) * f) - 0.76, before[4, c] + ((before[5, c] - before[4, c]) * f) + 0.76);
+        }
+
+        // Rows other than the moved one keep their values.
+        Assert.Equal(before[3, 3], after[3, 3]);
+
+        // An axis must keep rising.
+        moved[6] = moved[5] - 1;
+        Assert.Throws<ArgumentException>(() => AxisEditor.SetMapAxis(session, "KFZW", xAxis: false, moved, reinterpolate: true));
+
+        // Profiles carry axis changes.
+        var profile = TuneProfile.Capture(session, "axis test");
+        Assert.Single(profile.Axes);
+    }
+
+    [Fact]
     public void HardwareDeletesChangeOnlyTheirOwnBytesAndTurnBackOff()
     {
         if (Paths() is not { } paths)
