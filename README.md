@@ -93,6 +93,10 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     ps_w above real boost (MAF over-scaled); MAF voltage and MAP sensor / ME7 pressure ceilings; injector duty by rpm;
     mibas over miszul and timing pulled beyond knock (zwbas vs zwout).
 
+14. **Car setup page** (Car setup panel or Tools menu): one page for a car's modifications (injectors, MAF sensor type
+    and housing, MAP sensor with your DSLGRAD/DSLOFS, throttle bore, 16-bit load axis, deletes, switches, soft launch
+    limiter). Nothing is pre-filled. Save it as a `.carsetup.json` file and apply it to any 8D0907551M file; rescaled
+    maps are rebuilt from stock, so applying it twice gives the same file. Turbos are not part of it.
 ## Layout
 
 - **Menu bar**: File (open, save, profiles), ECU (flash), Logging (logs, PID helper), Tools (2-step, throttle

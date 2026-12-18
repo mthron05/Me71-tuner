@@ -266,7 +266,8 @@ public static partial class MapHelp
     /// <summary>The usual order of work, shown in Help.</summary>
     public const string GettingStarted =
         "1. Open your stock file and its XDF (File > Open, or Ctrl+O). The app checks the stock checksums.\n" +
-        "2. Set your hardware in the Car setup panel: MAP sensor, load axis, deletes.\n" +
+        "2. Enter your car's modifications on the Car setup page (injectors, MAF, MAP sensor, throttle body, load axis,\n" +
+        "   deletes, switches) and Apply. Save it as a car setup file to reuse it on another file.\n" +
         "3. Edit maps. The core tuning maps are grouped at the top of the list; every other map in your XDF is under\n" +
         "   \"All other maps in your XDF\", sorted by the XDF's categories. Use Find map to search by name or by what a map does.\n" +
         "   Bold = changed from stock. Grey = can't be edited (the reason is in its tooltip).\n" +

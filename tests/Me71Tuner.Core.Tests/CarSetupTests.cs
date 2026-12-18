@@ -1,0 +1,50 @@
+using Me71Tuner.Core.Tuning;
+using Me71Tuner.Core.Xdf;
+using Xunit;
+
+namespace Me71Tuner.Core.Tests;
+
+public class CarSetupTests
+{
+    [Fact]
+    public void ValidatesHalfFilledSections()
+    {
+        Assert.Empty(new CarSetup().Validate());
+        Assert.NotEmpty(new CarSetup { InjectorFlowCcMin = 1000 }.Validate());
+        Assert.NotEmpty(new CarSetup { MafNewDiameterMm = 90 }.Validate());
+        Assert.NotEmpty(new CarSetup { MapSensor = MapSensor.ThreeBar }.Validate());
+        Assert.NotEmpty(new CarSetup { LaunchLimiterRpm = 4000 }.Validate());
+    }
+
+    [Fact]
+    public void AppliesTheSameWayTwiceAndRoundTripsAsJson()
+    {
+        var bin = Environment.GetEnvironmentVariable("ME71_STOCK_BIN");
+        var xdf = Environment.GetEnvironmentVariable("ME71_XDF");
+        if (!File.Exists(bin) || !File.Exists(xdf))
+        {
+            return;
+        }
+        var setup = new CarSetup
+        {
+            Name = "test car",
+            InjectorFlowCcMin = 500, InjectorRatedBar = 3, FuelPressureBar = 4,
+            MafSensor = MafSensorType.Bosch, MafOldDiameterMm = 80, MafNewDiameterMm = 90,
+            ThrottleStockMm = 60, ThrottleNewMm = 65,
+            EgtSensorsRemoved = true, ArmdOff = true,
+        };
+        var path = Path.Combine(Path.GetTempPath(), "carsetup-test.json");
+        setup.Save(path);
+        var loaded = CarSetup.Load(path);
+        Assert.Equal(MafSensorType.Bosch, loaded.MafSensor);
+
+        var session = TuneSession.Open(bin!, XdfParser.Load(xdf!));
+        CarSetupApplier.Apply(session, loaded);
+        var once = session.Working.Bytes.ToArray();
+        CarSetupApplier.Apply(session, loaded);
+        Assert.Equal(once, session.Working.Bytes.ToArray());
+        Assert.Equal(200, MafScaling.Offset(session), 1);
+        Assert.True(HardwareDeletes.IsOn(session, HardwareDelete.EgtSensors));
+        Assert.Equal(InjectorMath.Krkte(500, 3, 4), session.ReadWorking("KRKTE")[0, 0], 4);
+    }
+}

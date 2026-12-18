@@ -114,6 +114,7 @@ public partial class MainWindow : Window
         LaunchButton.IsEnabled = _session is not null;
         InjectorButton.IsEnabled = _session?.Get("KRKTE").IsAvailable == true;
         MafButton.IsEnabled = _session is not null && MafScaling.Problem(_session) is null;
+        CarSetupButton.IsEnabled = _session is not null;
         SaveProfileButton.IsEnabled = _session is not null;
         LoadProfileButton.IsEnabled = _session is not null;
         CompareProfileButton.IsEnabled = _session is not null;
@@ -455,6 +456,23 @@ public partial class MainWindow : Window
         _session.RemoveLoadAxis();
         AfterPatchChange();
         ShowMap("KFZW");
+    }
+
+    private void CarSetup_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var window = new CarSetupWindow(_session) { Owner = this };
+        window.ShowDialog();
+        if (window.Applied.Count == 0)
+        {
+            return;
+        }
+        AfterPatchChange();
+        ShowMap(_selectedMap);
+        LinkedInfo.Text = string.Join(" ", window.Applied);
     }
 
     private void Maf_Click(object sender, RoutedEventArgs e)
