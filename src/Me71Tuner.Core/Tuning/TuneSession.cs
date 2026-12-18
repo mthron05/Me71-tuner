@@ -39,7 +39,8 @@ public sealed class TuneSession
         Baseline = stock.Clone();
         Definition = definition;
         Identification = identification;
-        _baseList = EssentialMaps.Resolve(definition);
+        var core = EssentialMaps.Resolve(definition);
+        _baseList = [.. core, .. EssentialMaps.Extras(definition, core)];
         _baseMaps = _baseList.ToDictionary(m => m.Map.Name, StringComparer.Ordinal);
         _pressureDisplayFactors = new(() =>
         {
@@ -275,7 +276,7 @@ public sealed class TuneSession
     }
 
     public ResolvedMap Get(string name) =>
-        _baseMaps.TryGetValue(name, out var map) ? WithPatchState(map) : throw new KeyNotFoundException($"{name} is not an essential map");
+        _baseMaps.TryGetValue(name, out var map) ? WithPatchState(map) : throw new KeyNotFoundException($"{name} is not a map in this definition");
 
     public bool TryGetTable(string name, out XdfTable table)
     {

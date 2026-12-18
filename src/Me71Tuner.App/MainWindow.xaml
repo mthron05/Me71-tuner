@@ -36,6 +36,10 @@
                 <MenuItem Header="Set ME7Sum location (only if the built-in one is missing)..." Click="SetMe7Sum_Click" />
                 <MenuItem Header="Set NefMoto location..." Click="SetNefMoto_Click" />
             </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Getting started" Click="HelpStart_Click" />
+                <MenuItem Header="_Map names and terms" Click="HelpTerms_Click" />
+            </MenuItem>
         </Menu>
 
         <ToolBarTray DockPanel.Dock="Top">

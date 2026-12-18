@@ -54,6 +54,16 @@ public static class SafetyChecker
                 (stock, now) => now - stock);
         }
 
+        var extrasChanged = session.Changes()
+            .Where(c => session.Get(c.Name).Map.IsExtra)
+            .Select(c => c.Name)
+            .ToList();
+        if (extrasChanged.Count > 0)
+        {
+            findings.Add(new(Severity.Warning, "(other maps)",
+                $"You changed {extrasChanged.Count} map(s) outside the core tuning list: {string.Join(", ", extrasChanged.Take(12))}{(extrasChanged.Count > 12 ? ", ..." : "")}. Double-check what each one does."));
+        }
+
         CheckLoadLimit(session, limits, findings);
         CheckMapSensorRange(session, limits, findings);
         CheckRevLimits(session, limits, findings);

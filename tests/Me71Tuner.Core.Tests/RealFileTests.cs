@@ -218,6 +218,38 @@ public class RealFileTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void EveryOtherXdfEntryIsAnEditableExtraMap()
+    {
+        if (Paths() is not { } paths)
+        {
+            output.WriteLine("ME71_STOCK_BIN / ME71_XDF not set; skipped.");
+            return;
+        }
+
+        var session = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
+        var extras = session.Maps.Where(m => m.Map.IsExtra).ToList();
+        output.WriteLine($"{extras.Count} extra maps, {extras.Count(m => !m.IsAvailable)} unavailable");
+        Assert.True(extras.Count > 100);
+        Assert.Equal(session.Maps.Count, session.Maps.Select(m => m.Map.Name).Distinct().Count());
+
+        // No extra shares its data with a core map, so each set of bytes has one place to edit.
+        var coreAddresses = session.Maps.Where(m => !m.Map.IsExtra && m.Table is not null).Select(m => m.Table!.Data.Address).ToHashSet();
+        Assert.DoesNotContain(extras, m => coreAddresses.Contains(m.Table!.Data.Address));
+
+        var extra = extras.First(m => m.IsAvailable && !m.Table!.IsConstant && m.Table.Data.ElementSizeBits == 8);
+        var name = extra.Map.Name;
+        var before = session.ReadWorking(name)[0, 0];
+        var step = extra.Table!.Math.Evaluate(1) - extra.Table.Math.Evaluate(0);
+        session.SetValue(name, 0, 0, before + (Math.Abs(step) > 0 ? step : 1));
+        Assert.Equal(1, session.ChangedCellCount(name));
+        Assert.False(session.HasChangesOutsideEssentialMaps());
+        Assert.Contains(SafetyChecker.Check(session), f => f.Map == "(other maps)" && f.Message.Contains(name));
+
+        session.RevertToStock(name);
+        Assert.Equal(0, session.ChangedCellCount(name));
+    }
+
+    [Fact]
     public void HardwareDeletesChangeOnlyTheirOwnBytesAndTurnBackOff()
     {
         if (Paths() is not { } paths)

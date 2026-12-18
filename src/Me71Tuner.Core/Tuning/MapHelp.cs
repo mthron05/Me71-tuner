@@ -1,0 +1,194 @@
+using System.Text.RegularExpressions;
+
+namespace Me71Tuner.Core.Tuning;
+
+/// <summary>
+/// Plain-language help for map names, XDF categories and the German Bosch descriptions many XDF entries carry.
+/// Translations are word-for-word hints, not a full translation.
+/// </summary>
+public static partial class MapHelp
+{
+    /// <summary>English names for the Bosch function codes used as XDF category names.</summary>
+    private static readonly Dictionary<string, string> FunctionNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["PROKON"] = "Project configuration (which hardware the ECU expects)",
+        ["GGCASR"] = "CAN signals for traction control (ASR/MSR)",
+        ["ESUKA"] = "Adaptive transient fuel compensation",
+        ["GGTFM"] = "Coolant temperature sensor",
+        ["MDZUL"] = "Maximum permitted torque",
+        ["MDWAN"] = "Torque converter load (automatic only)",
+        ["MDKOG"] = "Torque coordination for overall interventions",
+        ["KOS"] = "AC compressor control",
+        ["KDIAG"] = "Diagnostics",
+        ["ARMD"] = "Anti-judder torque intervention",
+    };
+
+    /// <summary>Common German words in Bosch ME7 descriptions, longest first when applied.</summary>
+    private static readonly (string German, string English)[] Words =
+    [
+        ("Abgastemperaturregelung", "exhaust gas temperature control"),
+        ("Abgastemperatur", "exhaust gas temperature"),
+        ("Bauteileschutz", "component protection"),
+        ("Drehmomentenkoordination", "torque coordination"),
+        ("Drehmomentaufnahme", "torque absorbed"),
+        ("Fehlererkennung", "fault detection"),
+        ("Unplausibilität", "implausibility"),
+        ("Konfigurationsbyte", "configuration byte"),
+        ("Botschaftsfehler", "message (CAN) error"),
+        ("Entprellzeit", "debounce time"),
+        ("Abschaltung", "switch-off"),
+        ("Zündwinkel", "ignition angle"),
+        ("Zuendwinkel", "ignition angle"),
+        ("Ladedrucksensor", "boost pressure sensor"),
+        ("Ladedruck", "boost pressure"),
+        ("Drosselklappenwinkel", "throttle plate angle"),
+        ("Drosselklappe", "throttle plate"),
+        ("Drosselung", "throttling"),
+        ("Erkennung", "detection"),
+        ("Botschaftszählers", "message counter"),
+        ("Botschaftszähler", "message counter"),
+        ("Berücksichtigung", "consideration"),
+        ("Gesamteingriffe", "overall interventions"),
+        ("Kurzzeitanteil", "short-term part"),
+        ("Funktion", "function"),
+        ("kleinstes", "smallest"),
+        ("Größtes", "largest"),
+        ("erfolgt", "takes place"),
+        ("mehr", "more"),
+        ("über", "via"),
+        ("zur", "for the"),
+        ("der", "the"),
+        ("die", "the"),
+        ("das", "the"),
+        ("des", "of the"),
+        ("im", "in the"),
+        ("ab", "from"),
+        ("Temperaturfühler", "temperature sensor"),
+        ("Kühlmittel", "coolant"),
+        ("Kennfeld", "map"),
+        ("Kennlinie", "curve"),
+        ("Schwelle", "threshold"),
+        ("Faktor", "factor"),
+        ("abhängig", "depending on"),
+        ("Drehzahl", "engine speed"),
+        ("Motor", "engine"),
+        ("Moment", "torque"),
+        ("Signal", "signal"),
+        ("Startende", "end of start"),
+        ("nach", "after"),
+        ("bei", "at"),
+        ("für", "for"),
+        ("von", "of"),
+        ("und", "and"),
+        ("oder", "or"),
+        ("mit", "with"),
+        ("ohne", "without"),
+        ("Zeit", "time"),
+        ("Wandler", "torque converter"),
+        ("Wandlers", "torque converter"),
+        ("model.", "modelled"),
+        ("maximal", "maximum"),
+        ("minimal", "minimum"),
+        ("zulässiges", "permitted"),
+        ("irreversible", "permanent"),
+        ("Auswahl", "selection"),
+        ("Ausgabe", "output"),
+        ("Fehler", "faults"),
+        ("Codewort", "code word"),
+        ("keine", "no"),
+        ("Diagnose", "diagnosis"),
+    ];
+
+    /// <summary>A category name made readable: "PROKON: 4.20   Projektkonfiguration" -> "PROKON: Project configuration ...".</summary>
+    public static string CategoryDisplayName(string category)
+    {
+        var collapsed = Spaces().Replace(category.Trim(), " ");
+        var match = FunctionCode().Match(collapsed);
+        if (match.Success && FunctionNames.TryGetValue(match.Groups[1].Value, out var english))
+        {
+            return $"{match.Groups[1].Value}: {english}";
+        }
+        return collapsed;
+    }
+
+    /// <summary>
+    /// A rough English reading of a German description, or null when the text doesn't look German
+    /// (no umlauts and no known German words).
+    /// </summary>
+    public static string? RoughTranslation(string description)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            return null;
+        }
+        if (!GermanMarker().IsMatch(description))
+        {
+            return null;
+        }
+        var text = description;
+        var hits = 0;
+        foreach (var (german, english) in Words.OrderByDescending(w => w.German.Length))
+        {
+            var pattern = german.Length <= 4 ? $@"(?<![\p{{L}}]){Regex.Escape(german)}(?![\p{{L}}])" : Regex.Escape(german);
+            var replaced = Regex.Replace(text, pattern, english, RegexOptions.IgnoreCase);
+            if (!ReferenceEquals(replaced, text) && replaced != text)
+            {
+                hits++;
+                text = replaced;
+            }
+        }
+        return hits > 0 ? Spaces().Replace(text, " ").Trim() : null;
+    }
+
+    /// <summary>How Bosch map names are built, shown in Help.</summary>
+    public const string NamingGuide =
+        "How Bosch ME7 names are built\n" +
+        "  KF...  Kennfeld: a 2D map (rows x columns), e.g. KFZW = ignition timing map.\n" +
+        "  KL...  Kennlinie: a 1D curve, e.g. KLAF.\n" +
+        "  C... / CD... / CW...  Configuration bytes and code words (switches). CD... = 0 usually turns a diagnosis off.\n" +
+        "  T...   A time or a temperature, depending on the map (check the units).\n" +
+        "  N...   An engine speed (rpm), e.g. NMAX = rev limit.\n" +
+        "  ...2   The bank 2 or second cam-state version of a map, e.g. KFZW2.\n\n" +
+        "Signal names you will see\n" +
+        "  rl  relative load in %, the ECU's main load signal (100% ~ cylinder full of air at standard conditions).\n" +
+        "  ps / pvdk  manifold pressure / pressure before the throttle (hPa or mbar). 1013 hPa ~ atmosphere.\n" +
+        "  pu  ambient (barometric) pressure.\n" +
+        "  mshfm  air mass from the MAF (kg/h).\n" +
+        "  wdkba  throttle angle (%).  wped  pedal position (%).\n" +
+        "  lambda  air/fuel ratio relative to stoichiometric (1.0 = 14.7:1 on gasoline; lower = richer).\n" +
+        "  zw / zwout  ignition advance (degrees before top dead centre).\n" +
+        "  ldtvm  N75 (boost control valve) duty cycle.\n" +
+        "  LDR  boost control (Ladedruckregelung).  LDRPID  boost PID controller.\n" +
+        "  BTS  component protection (enrichment to protect the exhaust and turbos).\n\n" +
+        "Units\n" +
+        "  hPa = mbar.  % load (rl) is not % throttle.  °KW = degrees of crankshaft rotation.\n";
+
+    /// <summary>The usual order of work, shown in Help.</summary>
+    public const string GettingStarted =
+        "1. Open your stock file and its XDF (File > Open, or Ctrl+O). The app checks the stock checksums.\n" +
+        "2. Set your hardware in the Car setup panel: MAP sensor, load axis, deletes.\n" +
+        "3. Edit maps. The core tuning maps are grouped at the top of the list; every other map in your XDF is under\n" +
+        "   \"All other maps in your XDF\", sorted by the XDF's categories. Use Find map to search by name or by what a map does.\n" +
+        "   Bold = changed from stock. Grey = can't be edited (the reason is in its tooltip).\n" +
+        "4. Read the safety checks under the map. Errors block saving; warnings need the tick box.\n" +
+        "5. Save a new file (File > Save, or Ctrl+S). Checksums are corrected and verified with the built-in ME7Sum.\n" +
+        "   Your stock file is never changed.\n" +
+        "6. Flash it (ECU > Flash ECU). The app reads the ECU's ID first and shows any mismatch before writing.\n" +
+        "7. Log a few pulls (Logging > Logs and suggestions), review the findings and any suggested edits, and repeat.\n\n" +
+        "Tips\n" +
+        "  - Save a profile (File > Save profile) before big changes, so you can go back.\n" +
+        "  - Type straight into a cell, or select several cells and use Tools > Scale selected map by %.\n" +
+        "  - Tools > Revert selected map to stock undoes all edits to one map.\n" +
+        "  - Maps outside the core list are shown exactly as your XDF defines them. Change them only when you know what they do;\n" +
+        "    any change to them is listed in the safety checks so you can double-check it.\n";
+
+    /// <summary>Umlauts, ß, or common German function words: only then is a description treated as German.</summary>
+    [GeneratedRegex(@"[äöüÄÖÜß]|(?<![\p{L}])(für|und|bei|nach|der|die|das|des|zur|mit|keine|ab|im|von)(?![\p{L}])", RegexOptions.IgnoreCase)]
+    private static partial Regex GermanMarker();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    [GeneratedRegex(@"^([A-Z]{2,8})\s*:")]
+    private static partial Regex FunctionCode();
+}

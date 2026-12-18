@@ -173,6 +173,12 @@ public partial class MainWindow : Window
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
+    private void HelpStart_Click(object sender, RoutedEventArgs e) =>
+        new HelpWindow("Getting started", MapHelp.GettingStarted) { Owner = this }.Show();
+
+    private void HelpTerms_Click(object sender, RoutedEventArgs e) =>
+        new HelpWindow("Map names and terms", MapHelp.NamingGuide) { Owner = this }.Show();
+
     protected override void OnKeyDown(System.Windows.Input.KeyEventArgs e)
     {
         base.OnKeyDown(e);
@@ -194,31 +200,45 @@ public partial class MainWindow : Window
 
     private void MapSearch_Changed(object sender, TextChangedEventArgs e) => ApplyMapFilter();
 
-    /// <summary>Hides maps whose name, purpose and group don't contain the search text; groups with no match are hidden too.</summary>
+    /// <summary>Hides maps whose name, description and group don't contain the search text; empty groups are hidden too.</summary>
     private void ApplyMapFilter()
     {
         var query = MapSearch.Text.Trim();
         foreach (TreeViewItem group in MapTree.Items)
         {
-            var groupName = group.Header as string ?? "";
-            var anyVisible = false;
-            foreach (TreeViewItem item in group.Items)
-            {
-                var map = _session?.Get((string)item.Tag);
-                var visible = query.Length == 0 || map is null
-                    || map.Map.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                    || map.Map.Purpose.Contains(query, StringComparison.OrdinalIgnoreCase)
-                    || map.Map.ChangeWhen.Contains(query, StringComparison.OrdinalIgnoreCase)
-                    || groupName.Contains(query, StringComparison.OrdinalIgnoreCase);
-                item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-                anyVisible |= visible;
-            }
-            group.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
-            if (query.Length > 0 && anyVisible)
-            {
-                group.IsExpanded = true;
-            }
+            FilterItem(group, query, "");
         }
+    }
+
+    /// <summary>Returns whether the item (or anything under it) matches; hides it otherwise.</summary>
+    private bool FilterItem(TreeViewItem item, string query, string parentPath)
+    {
+        if (item.Tag is string name)
+        {
+            var map = _session?.Get(name);
+            var visible = query.Length == 0 || map is null
+                || map.Map.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || map.Map.Purpose.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || map.Map.ChangeWhen.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || parentPath.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || (map.Map.IsExtra && MapHelp.RoughTranslation(map.Map.FixedTable!.Description) is { } english
+                    && english.Contains(query, StringComparison.OrdinalIgnoreCase));
+            item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            return visible;
+        }
+
+        var path = parentPath + " " + (item.Header as string ?? "");
+        var anyVisible = false;
+        foreach (TreeViewItem child in item.Items)
+        {
+            anyVisible |= FilterItem(child, query, path);
+        }
+        item.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
+        if (query.Length > 0 && anyVisible)
+        {
+            item.IsExpanded = true;
+        }
+        return anyVisible;
     }
 
     /// <summary>Shows the session's sensor and load-axis state in the dropdowns without triggering their handlers.</summary>
@@ -582,23 +602,67 @@ public partial class MainWindow : Window
             var groupItem = new TreeViewItem
             {
                 Header = EssentialMaps.DisplayName(group.Key),
-                IsExpanded = true,
+                IsExpanded = group.Key != MapGroup.AllMaps,
                 FontWeight = FontWeights.SemiBold,
+                ToolTip = group.Key == MapGroup.AllMaps
+                    ? "Every other entry in your XDF, sorted by its categories. Change these only when you know what they do."
+                    : null,
             };
-            foreach (var map in group)
+            if (group.Key == MapGroup.AllMaps)
             {
-                groupItem.Items.Add(new TreeViewItem
+                foreach (var category in group.GroupBy(m => MapHelp.CategoryDisplayName(m.Map.Category ?? "Uncategorized")).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
                 {
-                    Header = TreeLabel(map),
-                    Tag = map.Map.Name,
-                    FontWeight = FontWeights.Normal,
-                    Foreground = map.IsAvailable ? Brushes.Black : Brushes.Gray,
-                    ToolTip = map.IsAvailable ? $"{map.Map.Purpose}. Change when: {map.Map.ChangeWhen}." : map.Problem,
-                });
+                    var categoryItem = new TreeViewItem { Header = category.Key, IsExpanded = false, FontWeight = FontWeights.Normal };
+                    foreach (var map in category.OrderBy(m => m.Map.Name, StringComparer.OrdinalIgnoreCase))
+                    {
+                        categoryItem.Items.Add(MapItem(map));
+                    }
+                    groupItem.Items.Add(categoryItem);
+                }
+            }
+            else
+            {
+                foreach (var map in group)
+                {
+                    groupItem.Items.Add(MapItem(map));
+                }
             }
             MapTree.Items.Add(groupItem);
         }
+        RefreshTreeLabels();
         ApplyMapFilter();
+    }
+
+    private TreeViewItem MapItem(ResolvedMap map) => new()
+    {
+        Header = TreeLabel(map),
+        Tag = map.Map.Name,
+        FontWeight = FontWeights.Normal,
+        Foreground = map.IsAvailable ? Brushes.Black : Brushes.Gray,
+        ToolTip = !map.IsAvailable
+            ? map.Problem
+            : map.Map.IsExtra
+                ? map.Map.Purpose
+                : $"{map.Map.Purpose}. Change when: {map.Map.ChangeWhen}.",
+    };
+
+    /// <summary>Map entries (items with a map name in Tag) under a tree item, at any depth.</summary>
+    private static IEnumerable<TreeViewItem> MapItems(ItemsControl parent)
+    {
+        foreach (TreeViewItem item in parent.Items)
+        {
+            if (item.Tag is string)
+            {
+                yield return item;
+            }
+            else
+            {
+                foreach (var child in MapItems(item))
+                {
+                    yield return child;
+                }
+            }
+        }
     }
 
     private string TreeLabel(ResolvedMap map)
@@ -613,13 +677,23 @@ public partial class MainWindow : Window
 
     private void RefreshTreeLabels()
     {
+        if (_session is null)
+        {
+            return;
+        }
+        foreach (var item in MapItems(MapTree))
+        {
+            var map = _session.Get((string)item.Tag);
+            item.Header = TreeLabel(map);
+            item.FontWeight = map.IsAvailable && _session.ChangedCellCount(map.Map.Name) > 0 ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        // Categories with edits inside show it, so changes in collapsed groups aren't hidden.
         foreach (TreeViewItem group in MapTree.Items)
         {
-            foreach (TreeViewItem item in group.Items)
+            foreach (var category in group.Items.OfType<TreeViewItem>().Where(i => i.Tag is null))
             {
-                var map = _session!.Get((string)item.Tag);
-                item.Header = TreeLabel(map);
-                item.FontWeight = map.IsAvailable && _session.ChangedCellCount(map.Map.Name) > 0 ? FontWeights.SemiBold : FontWeights.Normal;
+                var anyChanged = MapItems(category).Any(i => i.FontWeight == FontWeights.SemiBold);
+                category.FontWeight = anyChanged ? FontWeights.SemiBold : FontWeights.Normal;
             }
         }
     }
@@ -654,7 +728,9 @@ public partial class MainWindow : Window
 
         var resolved = _session.Get(name);
         MapTitle.Text = name;
-        MapDescription.Text = $"{resolved.Map.Purpose}. Change when: {resolved.Map.ChangeWhen}.";
+        MapDescription.Text = resolved.Map.IsExtra
+            ? $"From your XDF ({MapHelp.CategoryDisplayName(resolved.Map.Category ?? "")}). Not on the core tuning list: change it only when you know what it does."
+            : $"{resolved.Map.Purpose}. Change when: {resolved.Map.ChangeWhen}.";
         if (!resolved.IsAvailable)
         {
             MapAxes.Text = "Can't edit: " + resolved.Problem;
@@ -674,6 +750,11 @@ public partial class MainWindow : Window
         MapAxes.Text = table.IsConstant
             ? $"Single value, in {Unit(table.Units)}. Description: {table.Description}"
             : $"Values in {Unit(table.Units)}. Columns: {Unit(transpose ? yUnits : xUnits)}. Rows: {Unit(transpose ? xUnits : yUnits)}. Description: {table.Description}";
+        if (MapHelp.RoughTranslation(table.Description) is { } english)
+        {
+            MapAxes.Text += $"\nRough English: {english}";
+        }
+        MapAxes.Text += $"\nAddress 0x{table.Data.Address:X}, {table.Data.ElementSizeBits}-bit, {table.Rows} x {table.Columns}.";
 
         var session = _session;
         MapCell Cell(int r, int c) => new(working[r, c], stock[r, c], v =>

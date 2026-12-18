@@ -13,6 +13,9 @@ public enum MapGroup
     ThrottleBody,
     LaunchAndShift,
     Deletes,
+
+    /// <summary>Every other entry in the definition, grouped by its XDF category.</summary>
+    AllMaps,
 }
 
 /// <summary>Code patches the app can add. Some maps only exist once their patch is in the file.</summary>
@@ -38,6 +41,15 @@ public sealed record EssentialMap(
     public bool RequiresAlNlsPatch => RequiredPatch == PatchKind.AlNls;
 
     public string TitleInDefinition => XdfTitle ?? Name;
+
+    /// <summary>For maps taken straight from the definition (<see cref="MapGroup.AllMaps"/>): the exact entry.</summary>
+    public XdfTable? FixedTable { get; init; }
+
+    /// <summary>The definition's category, used to sort <see cref="MapGroup.AllMaps"/> entries.</summary>
+    public string? Category { get; init; }
+
+    /// <summary>True for maps outside the app's core tuning list.</summary>
+    public bool IsExtra => FixedTable is not null;
 }
 
 /// <summary>An essential map matched to a concrete XDF entry, or the reason it couldn't be.</summary>
@@ -129,8 +141,63 @@ public static class EssentialMaps
     public static IReadOnlyList<ResolvedMap> Resolve(XdfDefinition definition) =>
         All.Select(m => Resolve(definition, m)).ToList();
 
+    /// <summary>
+    /// Categories whose entries are never offered as plain maps: code patch bytes (and the pre/post views of patched
+    /// entries) and the launch-control settings, which only mean something once the app installs that patch.
+    /// </summary>
+    private static readonly string[] HiddenCategories = ["AL/NLS", "Hexdump"];
+
+    /// <summary>
+    /// Every definition entry that isn't already one of the core maps, as extra maps grouped by XDF category.
+    /// Entries pointing at the same data as a core map are left out, so one set of bytes has one place to edit.
+    /// Names are the XDF title; repeated titles get " (2)", " (3)" ... in file order.
+    /// </summary>
+    public static IReadOnlyList<ResolvedMap> Extras(XdfDefinition definition, IReadOnlyList<ResolvedMap> core)
+    {
+        var used = new HashSet<string>(core.Select(m => m.Map.Name), StringComparer.Ordinal);
+        var coreAddresses = new HashSet<int>(
+            core.Where(m => m.Table is not null).Select(m => m.Table!.Data.Address));
+        var result = new List<ResolvedMap>();
+        foreach (var table in definition.Tables)
+        {
+            if (table.Categories.Any(c => HiddenCategories.Contains(c, StringComparer.Ordinal)
+                    || PatchCategorySuffixes.Any(s => c.EndsWith(s, StringComparison.Ordinal)))
+                || coreAddresses.Contains(table.Data.Address)
+                || string.IsNullOrWhiteSpace(table.Title))
+            {
+                continue;
+            }
+            var name = table.Title.Trim();
+            for (var n = 2; used.Contains(name); n++)
+            {
+                name = $"{table.Title.Trim()} ({n})";
+            }
+            used.Add(name);
+            var description = FirstLine(table.Description);
+            var map = new EssentialMap(name, MapGroup.AllMaps, description.Length > 0 ? description : "No description in the XDF", "")
+            {
+                FixedTable = table,
+                Category = table.Categories.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)) ?? "Uncategorized",
+                XdfTitle = table.Title,
+            };
+            result.Add(new ResolvedMap(map, table, table.IsSupported ? null : table.UnsupportedReason));
+        }
+        return result;
+    }
+
+    private static string FirstLine(string text)
+    {
+        var line = text.Replace("\r", "").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
+        return line.TrimEnd('.');
+    }
+
     public static ResolvedMap Resolve(XdfDefinition definition, EssentialMap map)
     {
+        if (map.FixedTable is { } fixedTable)
+        {
+            return new ResolvedMap(map, fixedTable, fixedTable.IsSupported ? null : fixedTable.UnsupportedReason);
+        }
+
         // Maps that only exist after one of the app's own patches may live in the patch categories.
         var candidates = definition.FindAll(map.TitleInDefinition)
             .Where(t => map.RequiredPatch == PatchKind.LoadAxis16Bit
@@ -169,6 +236,7 @@ public static class EssentialMaps
         MapGroup.ThrottleBody => "Throttle body",
         MapGroup.LaunchAndShift => "Launch and no-lift shift",
         MapGroup.Deletes => "Sensor and valve deletes",
+        MapGroup.AllMaps => "All other maps in your XDF",
         _ => group.ToString(),
     };
 }

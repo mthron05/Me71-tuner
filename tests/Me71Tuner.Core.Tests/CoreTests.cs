@@ -311,3 +311,23 @@ public class ProfileAndInjectorTests
         Assert.Throws<InvalidOperationException>(() => profile.ApplyTo(session));
     }
 }
+
+public class MapHelpTests
+{
+    [Fact]
+    public void CategoryNamesAreCleanedAndTranslated()
+    {
+        Assert.Equal("PROKON: Project configuration (which hardware the ECU expects)", MapHelp.CategoryDisplayName("PROKON: 4.20      Projektkonfiguration"));
+        Assert.Equal("Boost PID", MapHelp.CategoryDisplayName("Boost PID"));
+    }
+
+    [Fact]
+    public void OnlyGermanDescriptionsGetARoughTranslation()
+    {
+        Assert.Null(MapHelp.RoughTranslation("Maximum specified load"));
+        Assert.Null(MapHelp.RoughTranslation("Motor temperature threshold for compressor cutoff"));
+        Assert.Equal("debounce time for permanent ASR/MSR-switch-off at message (CAN) error",
+            MapHelp.RoughTranslation("Entprellzeit für irreversible ASR/MSR-Abschaltung bei Botschaftsfehler"));
+    }
+}
+

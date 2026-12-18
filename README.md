@@ -81,6 +81,12 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 - **Toolbar**: the everyday buttons: open, save, flash, logs, PID helper, profiles.
 - **Car setup panel** (left): MAP sensor, load axis, sensor/valve deletes, tool buttons and the linked-map switches.
 - **Find map** box above the map list filters by name or by what a map does (e.g. "boost", "injector").
+- **All other maps in your XDF**: below the core groups, every other entry in the definition, sorted by the XDF's
+  own categories (Bosch function codes such as PROKON get an English name). Entries that point at the same data as a
+  core map, code-patch entries and the launch-control settings are left out. Changes to these maps are listed in the
+  safety checks. German descriptions get a rough word-for-word English line.
+- **Help** menu: Getting started (the usual order of work) and Map names and terms (how Bosch names are built, signal
+  names, units).
 - Definitions that name LDRXN "LDRXN_1_A" (e.g. the 2019 community 8D0907551M XDF) are handled automatically.
 
 ## Setup
