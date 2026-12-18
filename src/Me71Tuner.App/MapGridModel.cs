@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 namespace Me71Tuner.App;
 
 /// <summary>One editable cell. Writes go through the session so values are rounded to what the ECU can store.</summary>
-public sealed class MapCell(double initial, double stock, Func<double, double> write, Func<double, System.Windows.Media.Brush>? heat = null) : INotifyPropertyChanged
+public sealed class MapCell(double initial, double stock, Func<double, double> write, Func<double, System.Windows.Media.Brush?>? heat = null) : INotifyPropertyChanged
 {
     private double _value = initial;
 
