@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Me71Tuner.App;
 
-/// <summary>Paths the app remembers between runs, stored in %AppData%\Me71Tuner\settings.json.</summary>
+/// <summary>Paths the app remembers between runs, stored in %AppData%\Kennfeld\settings.json (settings from the older %AppData%\Me71Tuner folder are read once).</summary>
 public sealed class AppSettings
 {
     public string? Me7SumPath { get; set; }
@@ -48,14 +48,18 @@ public sealed class AppSettings
     }
 
     private static string FilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Kennfeld", "settings.json");
+
+    private static string OldFilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Me71Tuner", "settings.json");
 
     public static AppSettings Load()
     {
         try
         {
-            return File.Exists(FilePath)
-                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings()
+            var path = File.Exists(FilePath) ? FilePath : File.Exists(OldFilePath) ? OldFilePath : null;
+            return path is not null
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings()
                 : new AppSettings();
         }
         catch (JsonException)

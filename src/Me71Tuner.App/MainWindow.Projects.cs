@@ -14,7 +14,7 @@ namespace Me71Tuner.App;
 /// </summary>
 public partial class MainWindow
 {
-    private const string BaseTitle = "ME7.1 Tuner (8D0907551M)";
+    private const string BaseTitle = "Kennfeld - ME7.1 tuner for the 8D0907551M";
     private TuneProject? _project;
     private string? _projectPath;
     private DispatcherTimer? _autosave;
@@ -28,7 +28,7 @@ public partial class MainWindow
 
     private static string ProjectsFolder()
     {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Me71Tuner", "Projects");
+        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Kennfeld", "Projects");
         Directory.CreateDirectory(dir);
         return dir;
     }
@@ -230,7 +230,7 @@ public partial class MainWindow
         var dialog = new OpenFileDialog
         {
             Title = "Open project",
-            Filter = "ME7.1 Tuner project (*" + TuneProject.Extension + ")|*" + TuneProject.Extension,
+            Filter = "Kennfeld project (*" + TuneProject.Extension + ")|*" + TuneProject.Extension,
             InitialDirectory = ProjectsFolder(),
         };
         if (dialog.ShowDialog(this) == true)

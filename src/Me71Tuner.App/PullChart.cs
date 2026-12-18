@@ -29,10 +29,10 @@ public sealed class PullChart : FrameworkElement
     {
         var w = ActualWidth;
         var h = ActualHeight;
-        dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, w, h));
+        dc.DrawRectangle(ChartColors.Background, null, new Rect(0, 0, w, h));
         if (_time.Count < 2 || w < Left + Right + 20 || h < Top + Bottom + 20)
         {
-            Text(dc, "Pick a pull to see boost, N75 duty and the PID terms over time.", 8, 8, Brushes.Gray, false);
+            Text(dc, "Pick a pull to see boost, N75 duty and the PID terms over time.", 8, 8, ChartColors.Subtle, false);
             return;
         }
         var plot = new Rect(Left, Top, w - Left - Right, h - Top - Bottom);
@@ -45,26 +45,26 @@ public sealed class PullChart : FrameworkElement
             t1 = t0 + 1;
         }
 
-        var grid = new Pen(new SolidColorBrush(Color.FromRgb(230, 230, 230)), 1);
-        var axis = new Pen(Brushes.Gray, 1);
+        var grid = new Pen(ChartColors.Grid, 1);
+        var axis = new Pen(ChartColors.Axis, 1);
         for (var i = 0; i <= 5; i++)
         {
             var y = plot.Bottom - (plot.Height * i / 5);
             dc.DrawLine(grid, new Point(plot.Left, y), new Point(plot.Right, y));
-            Text(dc, Fmt(lMin + ((lMax - lMin) * i / 5)), plot.Left - 4, y - 7, Brushes.Black, true);
+            Text(dc, Fmt(lMin + ((lMax - lMin) * i / 5)), plot.Left - 4, y - 7, ChartColors.Text, true);
             if (rMax > rMin)
             {
-                Text(dc, Fmt(rMin + ((rMax - rMin) * i / 5)), plot.Right + 4, y - 7, Brushes.Black, false);
+                Text(dc, Fmt(rMin + ((rMax - rMin) * i / 5)), plot.Right + 4, y - 7, ChartColors.Text, false);
             }
         }
         for (var i = 0; i <= 6; i++)
         {
             var x = plot.Left + (plot.Width * i / 6);
-            Text(dc, (t0 + ((t1 - t0) * i / 6)).ToString("0.0", CultureInfo.CurrentCulture) + " s", x - 14, plot.Bottom + 6, Brushes.Black, false);
+            Text(dc, (t0 + ((t1 - t0) * i / 6)).ToString("0.0", CultureInfo.CurrentCulture) + " s", x - 14, plot.Bottom + 6, ChartColors.Text, false);
         }
         dc.DrawRectangle(null, axis, plot);
-        Text(dc, _leftUnit, 4, 4, Brushes.Black, false);
-        Text(dc, _rightUnit, w - Right + 4, 4, Brushes.Black, false);
+        Text(dc, _leftUnit, 4, 4, ChartColors.Text, false);
+        Text(dc, _rightUnit, w - Right + 4, 4, ChartColors.Text, false);
 
         var legendX = Left + 40;
         foreach (var s in _series)
@@ -99,7 +99,7 @@ public sealed class PullChart : FrameworkElement
             geometry.Freeze();
             dc.DrawGeometry(null, pen, geometry);
             dc.DrawLine(new Pen(new SolidColorBrush(s.Color), 3), new Point(legendX, 12), new Point(legendX + 14, 12));
-            legendX += 18 + Text(dc, s.Name + (s.RightAxis ? " (right)" : ""), legendX + 18, 4, Brushes.Black, false) + 14;
+            legendX += 18 + Text(dc, s.Name + (s.RightAxis ? " (right)" : ""), legendX + 18, 4, ChartColors.Text, false) + 14;
         }
     }
 

@@ -162,7 +162,7 @@ public sealed class LogWindow : Window
         var pullsPanel = new DockPanel();
         DockPanel.SetDock(_pulls, Dock.Left);
         pullsPanel.Children.Add(_pulls);
-        pullsPanel.Children.Add(new Border { Child = _chart, Margin = new Thickness(6, 0, 0, 0), BorderBrush = System.Windows.Media.Brushes.LightGray, BorderThickness = new Thickness(1) });
+        pullsPanel.Children.Add(new Border { Child = _chart, Margin = new Thickness(6, 0, 0, 0), BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BorderBrush"), BorderThickness = new Thickness(1) });
         _pulls.SelectionChanged += (_, _) => ShowPull();
 
         var holdingPanel = new DockPanel();
@@ -367,11 +367,11 @@ public sealed class LogWindow : Window
         var series = new List<ChartSeries>
         {
             new("Requested boost", System.Windows.Media.Colors.Gray, Values("pssol_w", "pssol", "BoostPressureDesired"), false),
-            new("Actual boost", System.Windows.Media.Colors.Black, Values("pvdks_w", "pvdks", "BoostPressureActual"), false),
+            new("Actual boost", System.Windows.Media.Colors.WhiteSmoke, Values("pvdks_w", "pvdks", "BoostPressureActual"), false),
             new("N75 duty", System.Windows.Media.Colors.OrangeRed, Values("ldtvm", "ldtvm_w", "WastegateDutyCycle"), true),
             new("Duty before KFLDRL", System.Windows.Media.Colors.LightSalmon, Values("ldtvr_w", "WastegateDutyCycleBeforeLin"), true),
-            new("P", System.Windows.Media.Colors.SteelBlue, Values("ldptv", "ldptv_w", "BoostPID-P-Result"), true),
-            new("I", System.Windows.Media.Colors.SeaGreen, Values("lditv_w", "lditv", "BoostPID-I-Result"), true),
+            new("P", System.Windows.Media.Colors.DeepSkyBlue, Values("ldptv", "ldptv_w", "BoostPID-P-Result"), true),
+            new("I", System.Windows.Media.Colors.MediumSeaGreen, Values("lditv_w", "lditv", "BoostPID-I-Result"), true),
             new("D", System.Windows.Media.Colors.MediumPurple, Values("ldrdtv", "ldrdtv_w", "BoostPID-D-Result"), true),
             new("I limit", System.Windows.Media.Colors.Goldenrod, Values("ldimx_w", "ldimx", "BoostPID-I-Max", "ldimxr"), true),
         };
@@ -568,7 +568,7 @@ public sealed class LogWindow : Window
         _settings.Save();
 
         // Logs go next to the stock file, written as they arrive (-r) so they can be shown live and survive a stop.
-        var folder = Path.Combine(Path.GetDirectoryName(_session.StockPath)!, "Me71Tuner logs");
+        var folder = Path.Combine(Path.GetDirectoryName(_session.StockPath)!, "Kennfeld logs");
         Directory.CreateDirectory(folder);
         _liveLogPath = Path.Combine(folder, $"log-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
         var exe = _settings.Me7LoggerPath;

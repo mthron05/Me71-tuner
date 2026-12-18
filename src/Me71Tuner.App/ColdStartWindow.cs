@@ -176,7 +176,7 @@ public sealed class ColdStartWindow : Window
                 var item = new ListBoxItem { Content = label, Tag = entry, IsEnabled = entry.Found };
                 if (!entry.Found)
                 {
-                    item.Foreground = Brushes.Gray;
+                    item.Foreground = (Brush)FindResource("DisabledTextBrush");
                 }
                 _list.Items.Add(item);
                 if (entry.Map.Name == keep)

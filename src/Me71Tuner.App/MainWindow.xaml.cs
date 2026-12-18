@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     {
         var binDialog = new OpenFileDialog
         {
-            Title = "Open a STOCK read of your 8D0907551M",
+            Title = "Open an ECU file (stock read or your own base file)",
             Filter = "ECU image (*.bin)|*.bin|All files (*.*)|*.*",
             FileName = _settings.LastStockPath ?? "",
         };
@@ -613,7 +613,7 @@ public partial class MainWindow : Window
 
     private string ProfilesFolder()
     {
-        var folder = Path.Combine(Path.GetDirectoryName(_session!.StockPath) ?? ".", "Me71Tuner profiles");
+        var folder = Path.Combine(Path.GetDirectoryName(_session!.StockPath) ?? ".", "Kennfeld profiles");
         Directory.CreateDirectory(folder);
         return folder;
     }
@@ -800,7 +800,7 @@ public partial class MainWindow : Window
         Header = TreeLabel(map),
         Tag = map.Map.Name,
         FontWeight = FontWeights.Normal,
-        Foreground = map.IsAvailable ? Brushes.Black : Brushes.Gray,
+        Foreground = (Brush)FindResource(map.IsAvailable ? "TextBrush" : "DisabledTextBrush"),
         ToolTip = !map.IsAvailable
             ? map.Problem
             : map.Map.IsExtra
@@ -882,9 +882,10 @@ public partial class MainWindow : Window
         AxisButton.IsEnabled = false;
         ImpactExpander.Visibility = Visibility.Collapsed;
 
+        Graph.Clear();
         if (_session is null || name is null)
         {
-            MapTitle.Text = _session is null ? "Open a stock file to start" : "Pick a map on the left";
+            MapTitle.Text = _session is null ? "Open a file to start" : "Pick a map on the left";
             MapDescription.Text = "";
             MapAxes.Text = "";
             return;
@@ -939,6 +940,23 @@ public partial class MainWindow : Window
         }
 
         var session = _session;
+        var heatValues = working.Cast<double>().Concat(stock.Cast<double>()).Where(v => !double.IsNaN(v)).ToList();
+        var heatMin = heatValues.Count > 0 ? heatValues.Min() : 0;
+        var heatMax = heatValues.Count > 0 ? heatValues.Max() : 1;
+        var heatOn = HeatColors.IsChecked == true && table.Rows * table.Columns > 1;
+        Brush? Heat(double v)
+        {
+            if (!heatOn)
+            {
+                return null;
+            }
+            var t = heatMax - heatMin < 1e-12 ? 0.5 : (v - heatMin) / (heatMax - heatMin);
+            var brush = new SolidColorBrush(ChartColors.Heat(t, 70));
+            brush.Freeze();
+            return brush;
+        }
+        _gridTransposed = transpose;
+        Graph.Show(name, (double[,])working.Clone(), stock, x, y, Unit(table.Units), Unit(xUnits), Unit(yUnits));
         MapCell Cell(int r, int c) => new(working[r, c], stock[r, c], v =>
         {
             var old = session.ReadWorking(name)[r, c];
@@ -966,7 +984,7 @@ public partial class MainWindow : Window
             var stored = session.SetValue(name, r, c, v);
             ApplyLinked(name, [(r, c, stored - old)]);
             return stored;
-        });
+        }, Heat);
 
         var rows = new List<MapRow>();
         int displayColumns;
@@ -1020,11 +1038,14 @@ public partial class MainWindow : Window
 
     private Style ChangedCellStyle(int column)
     {
-        var style = new Style(typeof(DataGridCell));
+        var style = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
         style.Setters.Add(new Setter(ToolTipProperty, new Binding($"Cells[{column}].ToolTip")));
+        style.Setters.Add(new Setter(BackgroundProperty, new Binding($"Cells[{column}].Heat")));
         var trigger = new DataTrigger { Binding = new Binding($"Cells[{column}].IsChanged"), Value = true };
-        trigger.Setters.Add(new Setter(BackgroundProperty, FindResource("ChangedCell")));
-        trigger.Setters.Add(new Setter(ForegroundProperty, Brushes.Black));
+        trigger.Setters.Add(new Setter(BorderBrushProperty, FindResource("ChangedCellText")));
+        trigger.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(1)));
+        trigger.Setters.Add(new Setter(FontWeightProperty, FontWeights.Bold));
+        trigger.Setters.Add(new Setter(ForegroundProperty, FindResource("ChangedCellText")));
         style.Triggers.Add(trigger);
         return style;
     }
@@ -1052,6 +1073,7 @@ public partial class MainWindow : Window
 
     private void OnMapEdited()
     {
+        RefreshGraph();
         RefreshTreeLabels();
         RefreshFindings();
         SyncDeletes();
@@ -1179,7 +1201,7 @@ public partial class MainWindow : Window
         }
         if (_findings.Count == 0)
         {
-            Findings.Items.Add(new TextBlock { Text = _session.Changes().Count == 0 ? "No changes yet." : "No problems found.", Foreground = Brushes.Gray });
+            Findings.Items.Add(new TextBlock { Text = _session.Changes().Count == 0 ? "No changes yet." : "No problems found.", Foreground = (Brush)FindResource("SubtleTextBrush") });
         }
         if (_findings.All(f => f.Severity != Severity.Warning))
         {

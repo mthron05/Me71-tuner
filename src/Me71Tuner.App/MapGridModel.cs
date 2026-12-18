@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 namespace Me71Tuner.App;
 
 /// <summary>One editable cell. Writes go through the session so values are rounded to what the ECU can store.</summary>
-public sealed class MapCell(double initial, double stock, Func<double, double> write) : INotifyPropertyChanged
+public sealed class MapCell(double initial, double stock, Func<double, double> write, Func<double, System.Windows.Media.Brush>? heat = null) : INotifyPropertyChanged
 {
     private double _value = initial;
 
@@ -32,11 +32,15 @@ public sealed class MapCell(double initial, double stock, Func<double, double> w
             }
             OnChanged();
             OnChanged(nameof(IsChanged));
+            OnChanged(nameof(Heat));
             OnChanged(nameof(ToolTip));
         }
     }
 
     public bool IsChanged => Math.Abs(_value - Stock) > 1e-9;
+
+    /// <summary>Cell background colored by value (low blue to high red), like a heat map.</summary>
+    public System.Windows.Media.Brush? Heat => heat?.Invoke(_value);
 
     public string ToolTip => "Stock: " + Stock.ToString("0.#####", CultureInfo.CurrentCulture);
 

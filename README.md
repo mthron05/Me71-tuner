@@ -1,4 +1,6 @@
-# ME7.1 Tuner
+# Kennfeld
+
+*Kennfeld* is the German word for "map" that Bosch uses throughout ME7.
 
 A Windows tuner for any car running the Bosch ME7.1 **8D0907551M** (the 2.7T twin-turbo ECU, manual-gearbox
 software). Nothing in it assumes a particular car's hardware: turbos, injectors, MAF housing, MAP sensor and the
@@ -112,7 +114,12 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 16. **Projects** (Projects menu): a project remembers the base file, XDF, every edit (stored like a profile, the base
     file is never changed), the car setup, the map you were on, loaded logs and tool settings. It saves itself a
     couple of seconds after each change and when the app closes, and the last project reopens at startup. Projects
-    live in Documents\Me71Tuner\Projects as `.me71project.json` files.
+    live in Documents\Kennfeld\Projects as `.me71project.json` files.
+
+17. **Look and graphs**: a dark theme across every window, heat-colored map tables (low blue to high red; changed
+    cells get an amber outline and bold text), and a graph under each map: curves as lines (yours over stock,
+    dashed), two-axis maps as a 3D surface you rotate by dragging or as one line per row. Cells picked in the table
+    are marked on the graph; hover a point to read it.
 
 ## Layout
 
@@ -149,7 +156,7 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 
 ## Setup
 
-1. Download the latest build from this repository's **Actions** tab (artifact `Me71Tuner-win-x64`), or build
+1. Download the latest build from this repository's **Releases** (`Kennfeld-win-x64.zip`, run `Kennfeld.exe`), or build
    it yourself with the .NET 8 SDK on Windows: `dotnet publish src/Me71Tuner.App -c Release -r win-x64`.
 2. Checksums are built in: **ME7Sum** (BSD, [nyetwurk/ME7Sum](https://github.com/nyetwurk/ME7Sum), commit `7dd221c`)
    is built by CI and shipped in the `tools` folder next to the app, and the app uses it automatically. Keep the

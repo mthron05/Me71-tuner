@@ -88,7 +88,7 @@ public sealed class FlashWindow : Window
         };
         DockPanel.SetDock(note, Dock.Bottom);
         root.Children.Add(note);
-        root.Children.Add(new Border { Child = _log, Margin = new Thickness(0, 8, 0, 0), BorderBrush = System.Windows.Media.Brushes.LightGray, BorderThickness = new Thickness(1) });
+        root.Children.Add(new Border { Child = _log, Margin = new Thickness(0, 8, 0, 0), BorderBrush = (System.Windows.Media.Brush)Application.Current.FindResource("BorderBrush"), BorderThickness = new Thickness(1) });
         Content = root;
 
         Closing += (_, e) =>
