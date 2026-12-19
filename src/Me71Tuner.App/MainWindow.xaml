@@ -151,7 +151,9 @@
 
             <DockPanel Grid.Column="0">
                 <Expander DockPanel.Dock="Top" Header="Car setup" IsExpanded="True" FontWeight="SemiBold" Margin="0,0,0,6">
-                    <StackPanel Margin="4" TextElement.FontWeight="Normal">
+                    <!-- Capped and scrollable so the map list below always keeps most of the column. -->
+                    <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="4,4,8,4" TextElement.FontWeight="Normal">
                         <Button x:Name="CarSetupButton" Content="Car setup page..." Click="CarSetup_Click" IsEnabled="False" Margin="0,0,0,6" Padding="4,2"
                                 ToolTip="Enter this car's modifications (injectors, MAF, MAP sensor, throttle, deletes, switches) on one page, save them, and apply them to any file" />
                         <TextBlock Text="Installed in this file" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,2"
@@ -218,6 +220,7 @@
                         <CheckBox x:Name="MirrorCams" Content="Mirror KFZW/KFZW2 edits" IsChecked="False" Margin="0,2"
                                   ToolTip="Apply the same change to the other cam-state map (KFZW and KFZW2, KFZWOP and KFZWOP2)" />
                     </StackPanel>
+                    </ScrollViewer>
                 </Expander>
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <TextBlock Text="Find map:" VerticalAlignment="Center" Margin="0,0,4,0" />
@@ -227,7 +230,7 @@
                     <TextBox x:Name="MapSearch" TextChanged="MapSearch_Changed"
                              ToolTip="Type part of a map name or what it does, e.g. KFZW, boost, injector" />
                 </DockPanel>
-                <TreeView x:Name="MapTree" SelectedItemChanged="MapTree_SelectedItemChanged" />
+                <TreeView x:Name="MapTree" SelectedItemChanged="MapTree_SelectedItemChanged" MinHeight="200" />
             </DockPanel>
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" />
 

@@ -25,9 +25,16 @@ public partial class App : Application
                 Shutdown(1);
             };
             base.OnStartup(e);
-            var main = new MainWindow { SmokeTest = true };
+            // A laptop-sized window: the map list must still get real room under the Car setup panel.
+            var main = new MainWindow { SmokeTest = true, Height = 720, Width = 1280 };
             main.ContentRendered += (_, _) =>
             {
+                if (main.MapListHeight < 150)
+                {
+                    Console.Error.WriteLine($"Map list is only {main.MapListHeight:0} px tall at 1280x720.");
+                    Shutdown(2);
+                    return;
+                }
                 var help = new HelpWindow("Smoke test", "Theme check") { Owner = main };
                 help.ContentRendered += (_, _) => Shutdown(0);
                 help.Show();

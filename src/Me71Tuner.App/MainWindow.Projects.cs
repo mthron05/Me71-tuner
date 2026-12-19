@@ -37,6 +37,9 @@ public partial class MainWindow
     /// <summary>Set by the CI smoke test: don't reopen projects or save settings.</summary>
     public bool SmokeTest { get; init; }
 
+    /// <summary>Rendered height of the map list, for the CI layout check.</summary>
+    public double MapListHeight => MapTree.ActualHeight;
+
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         if (!SmokeTest && _settings.ReopenLastProject && _settings.LastProjectPath is { } last && File.Exists(last))
