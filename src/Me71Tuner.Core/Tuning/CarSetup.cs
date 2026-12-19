@@ -98,9 +98,9 @@ public sealed class CarSetup
         {
             problems.Add("Throttle body: enter both the stock and the new bore, or neither.");
         }
-        if (MapSensor is Tuning.MapSensor.ThreeBar or Tuning.MapSensor.FourBar && (Dslgrad is null || Dslofs is null))
+        if (MapSensor is Tuning.MapSensor.ThreeBar or Tuning.MapSensor.FourBar && (Dslgrad is null) != (Dslofs is null))
         {
-            problems.Add("MAP sensor: a 3 or 4 bar sensor needs your sensor's DSLGRAD and DSLOFS.");
+            problems.Add("MAP sensor: enter both DSLGRAD and DSLOFS, or leave both empty to use the 3/4 bar values built into the app.");
         }
         if ((LaunchLimiterRpm is null) != (RedlineRpm is null))
         {
@@ -142,15 +142,20 @@ public static class CarSetupApplier
         if (setup.MapSensor is { } sensor)
         {
             session.SetMapSensor(sensor);
-            if (setup.Dslgrad is { } grad)
+            if (setup.Dslgrad is { } grad && setup.Dslofs is { } ofs)
             {
                 session.SetValue("DSLGRAD", 0, 0, grad);
-            }
-            if (setup.Dslofs is { } ofs)
-            {
                 session.SetValue("DSLOFS", 0, 0, ofs);
+                notes.Add($"MAP sensor: {sensor}, DSLGRAD {grad}, DSLOFS {ofs}.");
             }
-            notes.Add($"MAP sensor: {sensor}" + (setup.Dslgrad is null ? "." : $", DSLGRAD {setup.Dslgrad}, DSLOFS {setup.Dslofs}."));
+            else if (sensor != MapSensor.Stock)
+            {
+                notes.Add($"MAP sensor: {sensor}. " + MapSensorScaling.Write(session, sensor));
+            }
+            else
+            {
+                notes.Add("MAP sensor: stock.");
+            }
         }
 
         foreach (var (delete, on) in new[] { (HardwareDelete.EgtSensors, setup.EgtSensorsRemoved), (HardwareDelete.N249, setup.N249Removed) })
@@ -210,5 +215,41 @@ public static class CarSetupApplier
             notes.Add("Nothing to change: the setup has no entries, or the file already matches it.");
         }
         return notes;
+    }
+}
+
+/// <summary>
+/// DSLGRAD (hPa per volt) and DSLOFS (hPa at 0 V) for the 3 and 4 bar sensors, as supplied by the app's owner
+/// (2026-12-19). They match the common Bosch sensors' data: 4 bar 50-400 kPa over 0.5-4.5 V, 3 bar 20-300 kPa
+/// over 0.4-4.65 V. Filled in when one of those sensors is picked; you can still overwrite them.
+/// </summary>
+public static class MapSensorScaling
+{
+    public static (double Dslgrad, double Dslofs)? For(MapSensor sensor) => sensor switch
+    {
+        MapSensor.ThreeBar => (658.82, -63.53),
+        MapSensor.FourBar => (875, 62.5),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Writes the sensor's DSLGRAD/DSLOFS (3 or 4 bar), or puts the opened file's values back for the stock sensor.
+    /// Returns a line saying what was written, or null if the definition lacks the maps.
+    /// </summary>
+    public static string? Write(TuneSession session, MapSensor sensor)
+    {
+        if (!session.TryGetTable("DSLGRAD", out _) || !session.TryGetTable("DSLOFS", out _))
+        {
+            return null;
+        }
+        if (For(sensor) is not { } values)
+        {
+            session.RevertToStock("DSLGRAD");
+            session.RevertToStock("DSLOFS");
+            return "DSLGRAD and DSLOFS put back to the opened file's values.";
+        }
+        var grad = session.SetValue("DSLGRAD", 0, 0, values.Dslgrad);
+        var ofs = session.SetValue("DSLOFS", 0, 0, values.Dslofs);
+        return $"DSLGRAD set to {grad:0.##} and DSLOFS to {ofs:0.##} for the {(sensor == MapSensor.ThreeBar ? "3" : "4")} bar sensor.";
     }
 }

@@ -45,6 +45,9 @@ public sealed class TuneProject
 
     public double? EthanolPercent { get; set; }
 
+    /// <summary>What was typed in the Auto-tune window (box name -> text), so the targets come back with the project.</summary>
+    public Dictionary<string, string>? AutoTuneInputs { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>Saves through a temporary file so a crash mid-save never leaves a half-written project.</summary>

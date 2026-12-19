@@ -415,7 +415,9 @@ public partial class MainWindow : Window
                 "  - 9 code constants change so pressure is stored at half resolution (up to 5120 hPa).\n" +
                 $"  - {Pressure5120Patch.Rules.Count} pressure-based values are halved or doubled so they keep the same real value. Maps you see read the same as before.\n" +
                 $"  - Entries the definition marks unchanged or unsure are left alone: {string.Join(", ", Pressure5120Patch.LeftAlone)}.\n\n" +
-                "You still need to enter your sensor's slope (DSLGRAD) and offset (DSLOFS). Saving is blocked until you do.\n\n" +
+                "The sensor's slope (DSLGRAD) and offset (DSLOFS) are filled in for you:\n" +
+                "  3 bar: DSLGRAD 658.82, DSLOFS -63.53.   4 bar: DSLGRAD 875, DSLOFS 62.5.\n" +
+                "Overwrite them if your sensor's data sheet says otherwise.\n\n" +
                 "This patch hasn't been tested on a running car by this app. Add it?",
                 "Add the 5120 patch", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes)
@@ -443,7 +445,16 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, ex.Message, "Can't change the MAP sensor", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+        string? scaling = null;
+        if (_session.MapSensor == sensor && (sensor != MapSensor.Stock || !_session.Pressure5120Installed))
+        {
+            scaling = MapSensorScaling.Write(_session, sensor);
+        }
         AfterPatchChange();
+        if (scaling is not null)
+        {
+            LinkedInfo.Text = scaling;
+        }
         if (sensor != MapSensor.Stock)
         {
             ShowMap("DSLGRAD");

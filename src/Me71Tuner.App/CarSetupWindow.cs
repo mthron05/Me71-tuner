@@ -53,7 +53,7 @@ public sealed class CarSetupWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var panel = new StackPanel { Margin = new Thickness(16) };
         panel.Children.Add(Note("Enter the modifications on the car this file is for. Leave anything you haven't changed empty or on "
-            + "\"Unchanged\". Nothing is filled in for you. Save it as a car setup file to reuse it on another file, then Apply."));
+            + "\"Unchanged\". Save it as a car setup file to reuse it on another file, then Apply."));
         panel.Children.Add(Row("Setup name", _name));
 
         panel.Children.Add(Group("Injectors (sets KRKTE)",
@@ -63,7 +63,22 @@ public sealed class CarSetupWindow : Window
             Row("Sensor type", _mafType), Row("MLOFS (kg/h, empty = typical)", _mafOffset),
             Row("Old housing inside diameter (mm)", _mafOld), Row("New housing inside diameter (mm)", _mafNew)));
         panel.Children.Add(Group("MAP sensor",
-            Row("Sensor", _mapSensor), Row("DSLGRAD (your sensor)", _dslgrad), Row("DSLOFS (your sensor)", _dslofs)));
+            Row("Sensor", _mapSensor), Row("DSLGRAD", _dslgrad), Row("DSLOFS", _dslofs),
+            Note("Picking 3 or 4 bar fills in DSLGRAD/DSLOFS (3 bar 658.82 / -63.53, 4 bar 875 / 62.5). Change them if your sensor differs.")));
+        _mapSensor.SelectionChanged += (_, _) =>
+        {
+            var sensor = _mapSensor.SelectedIndex switch { 2 => MapSensor.ThreeBar, 3 => MapSensor.FourBar, _ => (MapSensor?)null };
+            if (sensor is { } picked && MapSensorScaling.For(picked) is { } values)
+            {
+                _dslgrad.Text = values.Dslgrad.ToString(CultureInfo.InvariantCulture);
+                _dslofs.Text = values.Dslofs.ToString(CultureInfo.InvariantCulture);
+            }
+            else if (_mapSensor.SelectedIndex is 0 or 1)
+            {
+                _dslgrad.Text = "";
+                _dslofs.Text = "";
+            }
+        };
         panel.Children.Add(Group("Throttle body",
             Row("Stock bore (mm)", _tbStock), Row("New bore (mm)", _tbNew)));
         panel.Children.Add(Group("Patches, deletes and switches",

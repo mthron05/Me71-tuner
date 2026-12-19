@@ -47,7 +47,8 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
    - *MAP sensor* dropdown (stock 2.5 bar, 3 bar, 4 bar): 3 and 4 bar add the "5120" patch from the S4wiki
      definition (9 code constants, plus every pressure value it lists halved or doubled so it keeps its real
      value). Entries the definition marks unchanged or unsure are left alone and listed for you to review. You
-     enter your sensor's DSLGRAD and DSLOFS; saving is blocked until you do. Picking stock again takes it out.
+     DSLGRAD/DSLOFS are filled in (3 bar 658.82 / -63.53, 4 bar 875 / 62.5, supplied by the owner; overwrite them
+     if your sensor differs). Picking stock again takes the patch out and puts the file's values back.
    - *Load axis* dropdown: "16-bit" adds the definition's 16-bit KFZW/KFZW2 load axis patch so ignition maps can
      go above 191% load. The new axis starts as a copy of stock and shows up as "KFZW load axis" under Timing.
    - Both patches are only installed when the code bytes match stock 0002 exactly, are saved in profiles, and
@@ -110,6 +111,13 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     changed together. The ethanol box shows how much extra fuel the blend already gets through KRKTE. A cold start log
     check reports cranking time, flare, dips or stalls and the logged fuel error by coolant band, which you can copy
     into the factor box to review. No values are chosen for you.
+
+17. **Auto-tune from your targets** (Tools menu or panel): type max load by rpm (LDRXN, optionally LDRXNZK), let
+    KFMIRL reach those loads, a boost ceiling by rpm (KFLDHBN as a pressure ratio from your ambient pressure), a
+    timing grid (rpm x load onto KFZW/KFZW2, absolute or as an offset, optionally never adding timing), WOT lambda
+    by rpm (LAMFA) and a rev limit (NMAX). Values are interpolated onto each map's own breakpoints; cells outside the
+    range you typed are untouched. Preview shows every cell first; each apply is one undo step. The app never picks
+    a target for you.
 
 16. **Projects** (Projects menu): a project remembers the base file, XDF, every edit (stored like a profile, the base
     file is never changed), the car setup, the map you were on, loaded logs and tool settings. It saves itself a

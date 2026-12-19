@@ -25,7 +25,8 @@ public class CarSetupTests
         Assert.Empty(new CarSetup().Validate());
         Assert.NotEmpty(new CarSetup { InjectorFlowCcMin = 1000 }.Validate());
         Assert.NotEmpty(new CarSetup { MafNewDiameterMm = 90 }.Validate());
-        Assert.NotEmpty(new CarSetup { MapSensor = MapSensor.ThreeBar }.Validate());
+        Assert.Empty(new CarSetup { MapSensor = MapSensor.ThreeBar }.Validate());
+        Assert.NotEmpty(new CarSetup { MapSensor = MapSensor.ThreeBar, Dslgrad = 650 }.Validate());
         Assert.NotEmpty(new CarSetup { LaunchLimiterRpm = 4000 }.Validate());
     }
 

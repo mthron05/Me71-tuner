@@ -151,7 +151,7 @@ public sealed class TuneSession
 
     /// <summary>
     /// Chooses the MAP sensor. 3 or 4 bar adds the 5120 patch (if it isn't there yet); stock takes out a 5120
-    /// patch added in this session. DSLGRAD and DSLOFS are never filled in for you: enter your sensor's values.
+    /// patch added in this session. DSLGRAD/DSLOFS are written separately (<see cref="MapSensorScaling"/>).
     /// </summary>
     public void SetMapSensor(MapSensor sensor)
     {
