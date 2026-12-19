@@ -78,7 +78,6 @@
                 <MenuItem Header="{Binding Content, ElementName=LaunchButton}" Click="Launch_Click" IsEnabled="{Binding IsEnabled, ElementName=LaunchButton}" />
                 <MenuItem Header="_Throttle body resize..." Click="Throttle_Click" IsEnabled="{Binding IsEnabled, ElementName=ThrottleButton}" />
                 <MenuItem Header="_Car setup page (your modifications)..." Click="CarSetup_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
-                <MenuItem Header="_Auto-tune from your targets (load, boost, timing, lambda, rev limit)..." Click="AutoTune_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
                 <MenuItem Header="C_old start tuning (start, after-start, warm-up)..." Click="ColdStart_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
                 <MenuItem Header="_MAF scaling (housing, Hitachi/Bosch)..." Click="Maf_Click" IsEnabled="{Binding IsEnabled, ElementName=MafButton}" />
                 <MenuItem Header="_Injector calculator..." Click="Injector_Click" IsEnabled="{Binding IsEnabled, ElementName=InjectorButton}" />
@@ -201,9 +200,6 @@
                         <CheckBox x:Name="SoftLimiterBox" Content="Soft launch limiter..." IsEnabled="False" Click="Switch_Click" Margin="0,2"
                                   ToolTip="Standstill rev limit (NMAX) for launches, NMAXOG as the normal redline" />
                         <TextBlock Text="Tools" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,8,0,2" />
-                        <Button x:Name="AutoTuneButton" Content="Auto-tune from your targets..." Click="AutoTune_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" Margin="0,1" Padding="4,2"
-                                Style="{StaticResource AccentButton}"
-                                ToolTip="Type your max load, boost ceiling, timing, WOT lambda and rev limit targets; the app builds LDRXN, KFMIRL, KFLDHBN, KFZW/KFZW2, LAMFA and NMAX from them" />
                         <Button x:Name="AxisBulkButton" Content="Rpm / load axes everywhere..." Click="AxisBulk_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" Margin="0,1" Padding="4,2"
                                 ToolTip="Raise the rpm or load range of every map at once (for tuning above 6700 rpm or 191% load); every map is re-interpolated" />
                         <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Margin="0,1" Padding="4,2"

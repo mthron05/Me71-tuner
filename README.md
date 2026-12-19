@@ -115,14 +115,7 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     check reports cranking time, flare, dips or stalls and the logged fuel error by coolant band, which you can copy
     into the factor box to review. No values are chosen for you.
 
-17. **Auto-tune from your targets** (Tools menu or panel): type max load by rpm (LDRXN, optionally LDRXNZK), let
-    KFMIRL reach those loads, a boost ceiling by rpm (KFLDHBN as a pressure ratio from your ambient pressure), a
-    timing grid (rpm x load onto KFZW/KFZW2, absolute or as an offset, optionally never adding timing), WOT lambda
-    by rpm (LAMFA) and a rev limit (NMAX). Values are interpolated onto each map's own breakpoints; cells outside the
-    range you typed are untouched. Preview shows every cell first; each apply is one undo step. The app never picks
-    a target for you.
-
-18. **Rpm / load axes everywhere** (Tools menu or panel): raise the rpm or load range of every map at once. All
+17. **Rpm / load axes everywhere** (Tools menu or panel): raise the rpm or load range of every map at once. All
     stored rpm or load axes are listed with the maps that read them; breakpoints above "From" are spread so the top
     lands on your new maximum, and every map is re-interpolated (values above the old top hold the old top value
     until you tune them). Stock load axes are 8-bit and stop at 191.25%; only KFZW/KFZW2 with the 16-bit load axis

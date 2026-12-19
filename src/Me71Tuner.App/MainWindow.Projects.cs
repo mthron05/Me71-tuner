@@ -25,7 +25,6 @@ public partial class MainWindow
     private List<string> _logPaths = [];
     private string? _coldStartPoints;
     private double? _ethanolPercent;
-    private Dictionary<string, string> _autoTuneInputs = [];
 
     private static string ProjectsFolder()
     {
@@ -97,7 +96,6 @@ public partial class MainWindow
             _project.MirrorCamMaps = MirrorCams.IsChecked == true;
             _project.ColdStartPoints = _coldStartPoints;
             _project.EthanolPercent = _ethanolPercent;
-            _project.AutoTuneInputs = _autoTuneInputs.Count == 0 ? null : new(_autoTuneInputs);
             _project.Save(_projectPath);
             ProjectStatus.Text = $"Project: {_project.Name} (saved {DateTime.Now:t})";
             return true;
@@ -173,7 +171,6 @@ public partial class MainWindow
             _logPaths = [.. project.LogPaths];
             _coldStartPoints = project.ColdStartPoints;
             _ethanolPercent = project.EthanolPercent;
-            _autoTuneInputs = project.AutoTuneInputs is { } inputs ? new(inputs) : [];
             _lastSavedPath = project.LastSavedPath is { } saved && File.Exists(saved) ? saved : null;
             AfterPatchChange();
             _history?.Reset(_session!.Working);
@@ -343,29 +340,6 @@ public partial class MainWindow
             ShowMap(_selectedMap);
             OnMapEdited();
             LinkedInfo.Text = string.Join(" ", window.Changes);
-        }
-        MarkProjectDirty();
-    }
-
-    private void AutoTune_Click(object sender, RoutedEventArgs e)
-    {
-        if (_session is null)
-        {
-            return;
-        }
-        var window = new AutoTuneWindow(_session, _autoTuneInputs, (map, description) =>
-        {
-            ApplyLinked(map, []);
-            _pendingEdit = description;
-            OnMapEdited();
-        })
-        { Owner = this };
-        window.ShowDialog();
-        _autoTuneInputs = window.Inputs;
-        if (window.Applied.Count > 0)
-        {
-            ShowMap(_selectedMap);
-            LinkedInfo.Text = "Auto-tune: " + string.Join("; ", window.Applied);
         }
         MarkProjectDirty();
     }
