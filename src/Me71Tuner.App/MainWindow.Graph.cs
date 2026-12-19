@@ -43,7 +43,8 @@ public partial class MainWindow
             return;
         }
         var show = ShowGraphBox.IsChecked == true;
-        GraphRow.Height = show ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        GraphRow.Height = show ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
+        GraphRow.MinHeight = show ? 200 : 0;
         GraphSplitterRow.Height = show ? new GridLength(6) : new GridLength(0);
         GraphPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }

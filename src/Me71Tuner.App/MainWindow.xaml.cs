@@ -1314,6 +1314,7 @@ public partial class MainWindow : Window
         if (_session is null)
         {
             SaveButton.IsEnabled = false;
+            FindingsSummary.Text = "Safety checks";
             return;
         }
         _findings = SafetyChecker.Check(_session);
@@ -1335,6 +1336,12 @@ public partial class MainWindow : Window
             AcknowledgeWarnings.IsChecked = false;
         }
         AcknowledgeWarnings.IsEnabled = _findings.Any(f => f.Severity == Severity.Warning);
+        var errors = _findings.Count(f => f.Severity == Severity.Error);
+        var warnings = _findings.Count - errors;
+        FindingsSummary.Text = errors + warnings == 0
+            ? "Safety checks: " + (_session.Changes().Count == 0 ? "no changes yet" : "no problems found")
+            : $"Safety checks: {(errors > 0 ? $"{errors} blocking save, " : "")}{warnings} warning{(warnings == 1 ? "" : "s")} (click to show)";
+        FindingsSummary.Foreground = (Brush)FindResource(errors > 0 ? "ErrorText" : warnings > 0 ? "WarningText" : "SubtleTextBrush");
         UpdateSaveButton();
     }
 
@@ -1391,6 +1398,7 @@ public partial class MainWindow : Window
         RefreshFindings();
         if (SaveBlockers() is { Count: > 0 } blockers)
         {
+            FindingsExpander.IsExpanded = _findings.Count > 0;
             MessageBox.Show(this, "The file can't be saved yet:\n\n- " + string.Join("\n\n- ", blockers), "Save tuned file",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;

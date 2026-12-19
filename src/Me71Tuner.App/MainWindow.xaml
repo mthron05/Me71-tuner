@@ -241,8 +241,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="6" />
-                    <RowDefinition Height="180" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Margin="0,0,0,6">
@@ -277,7 +276,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" MinHeight="80" />
                         <RowDefinition x:Name="GraphSplitterRow" Height="6" />
-                        <RowDefinition x:Name="GraphRow" Height="*" />
+                        <RowDefinition x:Name="GraphRow" Height="2*" MinHeight="200" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0">
                     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
@@ -325,15 +324,16 @@
                     </Border>
                 </Grid>
 
-                <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" />
-
-                <DockPanel Grid.Row="3">
-                    <DockPanel DockPanel.Dock="Top">
-                        <CheckBox x:Name="AcknowledgeWarnings" DockPanel.Dock="Right" VerticalAlignment="Center"
-                                  Content="I've read the warnings and will check logs" Checked="Acknowledge_Changed" Unchecked="Acknowledge_Changed" />
-                        <TextBlock Text="Safety checks" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </DockPanel>
-                    <ListBox x:Name="Findings" Margin="0,4,0,0" />
+                <!-- Safety checks: a one-line summary; click it to see the list (kept small so the graph gets the room). -->
+                <DockPanel Grid.Row="2" Margin="0,6,0,0">
+                    <CheckBox x:Name="AcknowledgeWarnings" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,3,0,0"
+                              Content="I've read the warnings and will check logs" Checked="Acknowledge_Changed" Unchecked="Acknowledge_Changed" />
+                    <Expander x:Name="FindingsExpander" IsExpanded="False">
+                        <Expander.Header>
+                            <TextBlock x:Name="FindingsSummary" Text="Safety checks" FontWeight="SemiBold" />
+                        </Expander.Header>
+                        <ListBox x:Name="Findings" Margin="0,4,0,0" MaxHeight="140" />
+                    </Expander>
                 </DockPanel>
             </Grid>
         </Grid>
