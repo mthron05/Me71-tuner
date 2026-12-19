@@ -12,6 +12,7 @@ public enum MapGroup
     SensorScaling,
     ThrottleBody,
     LaunchAndShift,
+    FlexFuel,
     Deletes,
     ColdStart,
     IdleAndTorque,
@@ -32,6 +33,9 @@ public enum PatchKind
 
     /// <summary>16-bit KFZW/KFZW2 load axis, for load above 191%.</summary>
     LoadAxis16Bit,
+
+    /// <summary>Flex fuel (ethanol sensor on an EGT input).</summary>
+    FlexFuel,
 }
 
 /// <summary>
@@ -134,6 +138,13 @@ public static class EssentialMaps
         new("RPMThreshold", MapGroup.LaunchAndShift, "No-lift shift only works above this rpm", "Setting no-lift shift", PatchKind.AlNls),
         new("AccPedalThreshold", MapGroup.LaunchAndShift, "No-lift shift needs at least this much pedal", "Setting no-lift shift", PatchKind.AlNls),
         new("IgnitionCutDuration", MapGroup.LaunchAndShift, "How long spark is cut during a no-lift shift", "Setting no-lift shift", PatchKind.AlNls),
+
+        new(FlexFuelPatch.InputBankName, MapGroup.FlexFuel, "Which EGT sensor input the ethanol sensor is wired to: 1 = bank 1, 2 = bank 2. That bank's exhaust temperature then comes from the ECU's model", "Wiring the sensor to the other EGT input", PatchKind.FlexFuel),
+        new(FlexFuelPatch.E0FrequencyName, MapGroup.FlexFuel, "Ethanol sensor frequency at E0 (pure gasoline); 50 Hz on the common GM/Continental sensor", "Your sensor's data sheet says otherwise", PatchKind.FlexFuel),
+        new(FlexFuelPatch.E100FrequencyName, MapGroup.FlexFuel, "Ethanol sensor frequency at E100 (pure ethanol); 150 Hz on the common GM/Continental sensor", "Your sensor's data sheet says otherwise", PatchKind.FlexFuel),
+        new(FlexFuelPatch.MinFrequencyName, MapGroup.FlexFuel, "Lowest sensor frequency treated as a good signal; anything lower (or no signal) is a sensor fault", "Faults logged with a working sensor", PatchKind.FlexFuel),
+        new(FlexFuelPatch.MaxFrequencyName, MapGroup.FlexFuel, "Highest sensor frequency treated as a good signal; anything higher is a sensor fault", "Faults logged with a working sensor", PatchKind.FlexFuel),
+        new(FlexFuelPatch.FallbackName, MapGroup.FlexFuel, "Ethanol % assumed when the sensor hasn't given a good reading since the ECU powered up", "Choosing what the engine should assume without a sensor reading", PatchKind.FlexFuel),
     ];
 
     /// <summary>
@@ -368,6 +379,7 @@ public static class EssentialMaps
         MapGroup.SensorScaling => "Sensor scaling",
         MapGroup.ThrottleBody => "Throttle and pedal",
         MapGroup.LaunchAndShift => "Launch and no-lift shift",
+        MapGroup.FlexFuel => "Flex fuel",
         MapGroup.Deletes => "Sensor and valve deletes",
         MapGroup.ColdStart => "Cold start and warm-up",
         MapGroup.IdleAndTorque => "Idle, torque and drivability",

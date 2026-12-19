@@ -70,6 +70,7 @@
             <MenuItem Header="_Logging">
                 <MenuItem Header="_Logs and suggestions..." Click="Logs_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
                 <MenuItem Header="_PID helper..." Click="Pid_Click" IsEnabled="{Binding IsEnabled, ElementName=PidButton}" />
+                <MenuItem Header="Add _flex fuel values to an ME7Logger .ecu file..." Click="FlexLogging_Click" />
                 <Separator />
                 <MenuItem x:Name="LiveMenu" Header="_Live view: follow the engine on the open map" Click="Live_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
                 <Separator />
@@ -78,6 +79,7 @@
             </MenuItem>
             <MenuItem Header="_Tools">
                 <MenuItem Header="{Binding Content, ElementName=LaunchButton}" Click="Launch_Click" IsEnabled="{Binding IsEnabled, ElementName=LaunchButton}" />
+                <MenuItem Header="{Binding Content, ElementName=FlexButton}" Click="Flex_Click" IsEnabled="{Binding IsEnabled, ElementName=FlexButton}" />
                 <MenuItem Header="_Throttle body resize..." Click="Throttle_Click" IsEnabled="{Binding IsEnabled, ElementName=ThrottleButton}" />
                 <MenuItem Header="_Car setup page (your modifications)..." Click="CarSetup_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
                 <MenuItem Header="C_old start tuning (start, after-start, warm-up)..." Click="ColdStart_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
@@ -211,6 +213,8 @@
                                 ToolTip="Raise the rpm or load range of every map at once (for tuning above 6700 rpm or 191% load); every map is re-interpolated" />
                         <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
                                 ToolTip="Add the community launch control and no-lift shift code to this file" />
+                        <Button x:Name="FlexButton" Content="Install flex fuel (stage 1)..." Click="Flex_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
+                                ToolTip="Read an ethanol content sensor wired to an EGT input (bank 1 or 2) and log ethanol % (stage 1 changes nothing on the engine)" />
                         <Button x:Name="MafButton" Content="MAF scaling..." Click="Maf_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
                                 ToolTip="Rescale MLHFM for a new MAF housing, or switch between Hitachi and Bosch sensors (MLOFS)" />
                         <Button x:Name="ColdStartButton" Content="Cold start tuning..." Click="ColdStart_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" Margin="0,1" Padding="4,2"

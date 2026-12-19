@@ -35,6 +35,7 @@ public static class InstalledFeatures
             AlNls(session),
             LoadAxis(session),
             Pressure5120(session),
+            FlexFuel(session),
         };
 
         foreach (var delete in Enum.GetValues<HardwareDelete>())
@@ -134,6 +135,25 @@ public static class InstalledFeatures
             return new(name, FeatureState.Different, "Some of the 5120 code constants are changed, but not all. The patch looks partly installed.");
         }
         return new(name, FeatureState.Off, "Not installed (stock 2.5 bar pressure scaling).");
+    }
+
+    private static FeatureStatus FlexFuel(TuneSession session)
+    {
+        const string name = "Flex fuel stage 1 (ethanol sensor on an EGT input)";
+        if (session.FlexFuelInstalled)
+        {
+            return new(name, session.FlexFuelAddedThisSession ? FeatureState.AddedNow : FeatureState.InFile,
+                $"Code at 0x{FlexFuelPatch.CodeAddress:X}, hook at 0x{FlexFuelPatch.HookAddress:X}, settings at 0x{FlexFuelPatch.SettingsAddress:X}. Reads ethanol % for logging; fuel, timing and boost are unchanged.");
+        }
+        var bytes = session.Working.Bytes;
+        if (bytes.Length == RomImage.Me71FlashSize
+            && (bytes.Slice(FlexFuelPatch.HookAddress, 4).SequenceEqual(FlexFuelPatch.HookCall)
+                || bytes.Slice(FlexFuelPatch.CodeAddress, FlexFuelPatch.CodeSpace).ToArray().Any(b => b != 0xFF)))
+        {
+            return new(name, FeatureState.Different,
+                "The flex fuel hook or code area is changed, but not with this app's version. The installer won't add a second copy.");
+        }
+        return new(name, FeatureState.Off, "Not installed.");
     }
 
     private static FeatureStatus Switch(TuneSession session, string name, string? problem, bool on, IReadOnlyList<string> maps)

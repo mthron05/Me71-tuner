@@ -145,6 +145,7 @@ public partial class MainWindow : Window
     {
         ThrottleButton.IsEnabled = _session is not null && ThrottleRescaler.Maps.All(m => _session.Get(m).IsAvailable);
         LaunchButton.IsEnabled = _session is not null;
+        FlexButton.IsEnabled = _session is not null;
         InjectorButton.IsEnabled = _session?.Get("KRKTE").IsAvailable == true;
         MafButton.IsEnabled = _session is not null && MafScaling.Problem(_session) is null;
         CarSetupButton.IsEnabled = _session is not null;
@@ -154,6 +155,7 @@ public partial class MainWindow : Window
         LogsButton.IsEnabled = _session is not null;
         PidButton.IsEnabled = _session is not null;
         LaunchButton.Content = _session?.AlNlsAddedThisSession == true ? "Remove 2-step / no-lift shift" : "Install 2-step / no-lift shift...";
+        FlexButton.Content = _session?.FlexFuelAddedThisSession == true ? "Remove flex fuel patch" : "Install flex fuel (stage 1)...";
         SyncPatchCombos();
         SyncDeletes();
         SyncSwitches();
@@ -615,6 +617,83 @@ public partial class MainWindow : Window
         _session.InstallAlNls();
         AfterPatchChange();
         ShowMap("LaunchRPM");
+    }
+
+    private void Flex_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        if (_session.FlexFuelAddedThisSession)
+        {
+            _session.RemoveFlexFuel();
+            AfterPatchChange();
+            return;
+        }
+        if (_session.FlexFuelInstalled)
+        {
+            ShowMap(FlexFuelPatch.E0FrequencyName);
+            return;
+        }
+        if (_session.FlexFuelInstallProblem is { } problem)
+        {
+            MessageBox.Show(this, problem, "Can't add flex fuel", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var confirm = MessageBox.Show(this,
+            "This adds new ECU code (stage 1 of flex fuel) to the file:\n\n" +
+            "  - Reads an ethanol content sensor's frequency signal wired to an EGT sensor input\n" +
+            "    (bank 1 by default; set FLEX_BANK to 2 for the bank 2 input).\n" +
+            "    Use the sensor's own frequency output (50-150 Hz). A 0-5 V signal won't work on this input.\n" +
+            "  - Works out ethanol % for logging (flexeth_w). Fuel, timing and boost are NOT changed yet.\n" +
+            "  - That bank's exhaust temperature comes from the ECU's EGT model instead of the sensor.\n" +
+            "  - EGT sensor diagnosis (CDATS) is turned off so no fault is stored.\n\n" +
+            "Before you flash it:\n" +
+            "  - This code is new and hasn't run in a car yet. Have boot-mode recovery ready.\n" +
+            "  - Log flexeth_w and flexhz_w with fuel of known ethanol content and check them.\n\n" +
+            "Add it to the working copy? You can still remove it before saving.",
+            "Add flex fuel (stage 1)", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+        _session.InstallFlexFuel();
+        AfterPatchChange();
+        ShowMap(FlexFuelPatch.E0FrequencyName);
+    }
+
+    private void FlexLogging_Click(object sender, RoutedEventArgs e)
+    {
+        var open = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Pick the .ecu file ME7Info made for your ECU",
+            Filter = "ME7Logger ECU file (*.ecu)|*.ecu|All files (*.*)|*.*",
+        };
+        if (open.ShowDialog(this) != true)
+        {
+            return;
+        }
+        try
+        {
+            var (lines, added) = FlexFuelPatch.AddLoggerLines(File.ReadAllLines(open.FileName));
+            if (added == 0)
+            {
+                MessageBox.Show(this, "The flex fuel values are already in this file.", "Flex fuel logging", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            File.Copy(open.FileName, open.FileName + ".bak", overwrite: true);
+            File.WriteAllLines(open.FileName, lines);
+            MessageBox.Show(this,
+                $"Added {added} values to {Path.GetFileName(open.FileName)} (a copy of the old file is next to it as .bak).\n\n" +
+                "Add these names to your log config: " + string.Join(", ", FlexFuelPatch.LoggerVariableNames) + ".\n" +
+                "tccpats_w works even without the patch: sensor Hz = 312500 / tccpats_w.",
+                "Flex fuel logging", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, ex.Message, "Flex fuel logging", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void Injector_Click(object sender, RoutedEventArgs e)
@@ -1467,6 +1546,10 @@ public partial class MainWindow : Window
                 if (_session.LoadAxisAddedThisSession)
                 {
                     changes += "\n  16-bit ignition load axis added";
+                }
+                if (_session.FlexFuelAddedThisSession)
+                {
+                    changes += "\n  Flex fuel stage 1 code added";
                 }
                 if (_session.Pressure5120AddedThisSession)
                 {

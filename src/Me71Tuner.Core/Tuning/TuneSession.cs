@@ -33,6 +33,8 @@ public sealed class TuneSession
 
     private TuneSession(string stockPath, RomImage stock, XdfDefinition definition, string? identification)
     {
+        // The flex fuel patch's settings aren't in any community definition; add them so they edit like other maps.
+        definition = FlexFuelPatch.WithSettingTables(definition);
         StockPath = stockPath;
         Stock = stock;
         Working = stock.Clone();
@@ -73,7 +75,7 @@ public sealed class TuneSession
     public IReadOnlyList<ResolvedMap> Maps => _baseList.Select(WithPatchState).ToList();
 
     /// <summary>Whether any code patch was added in this session.</summary>
-    public bool PatchesAddedThisSession => AlNlsAddedThisSession || LoadAxisAddedThisSession || Pressure5120AddedThisSession;
+    public bool PatchesAddedThisSession => AlNlsAddedThisSession || LoadAxisAddedThisSession || Pressure5120AddedThisSession || FlexFuelAddedThisSession;
 
     // ---- Launch control / no-lift shift ----
 
@@ -106,6 +108,38 @@ public sealed class TuneSession
         if (Definition.FindAll(AlNlsPatch.FtomnName).FirstOrDefault(t => t.IsSupported) is { } ftomn)
         {
             Working.WriteRaw(ftomn.Data, 0, 0, Stock.ReadRaw(ftomn.Data, 0, 0));
+        }
+        RebuildBaseline();
+    }
+
+    // ---- Flex fuel, stage 1 (ethanol sensor on an EGT input) ----
+
+    public bool FlexFuelInstalled => FlexFuelPatch.IsInstalled(Working);
+
+    public bool FlexFuelAddedThisSession => FlexFuelInstalled && !FlexFuelPatch.IsInstalled(Stock);
+
+    public string? FlexFuelInstallProblem => FlexFuelPatch.CheckCanInstall(Definition, Working);
+
+    public void InstallFlexFuel()
+    {
+        FlexFuelPatch.Install(Definition, Working);
+        RebuildBaseline();
+    }
+
+    /// <summary>Removes the flex fuel patch added in this session: stock code, hook, settings space and CDATS.</summary>
+    public void RemoveFlexFuel()
+    {
+        if (!FlexFuelAddedThisSession)
+        {
+            throw new InvalidOperationException("Only a patch added in this session can be removed.");
+        }
+        foreach (var (offset, length) in FlexFuelPatch.Regions)
+        {
+            Working.WriteBytes(offset, Stock.Bytes.Slice(offset, length));
+        }
+        if (Definition.FindAll(FlexFuelPatch.CdatsName).FirstOrDefault(t => t.IsSupported) is { } cdats)
+        {
+            Working.WriteRaw(cdats.Data, 0, 0, Stock.ReadRaw(cdats.Data, 0, 0));
         }
         RebuildBaseline();
     }
@@ -194,6 +228,10 @@ public sealed class TuneSession
         {
             Pressure5120Patch.Install(Definition, baseline);
         }
+        if (FlexFuelAddedThisSession)
+        {
+            FlexFuelPatch.Install(Definition, baseline);
+        }
         Baseline = baseline;
     }
 
@@ -206,6 +244,10 @@ public sealed class TuneSession
         if (m.Map.RequiredPatch == PatchKind.AlNls && !AlNlsInstalled)
         {
             return m with { Problem = AlNlsPatch.NotInstalled };
+        }
+        if (m.Map.RequiredPatch == PatchKind.FlexFuel && !FlexFuelInstalled)
+        {
+            return m with { Problem = FlexFuelPatch.NotInstalled };
         }
         if (m.Map.RequiredPatch == PatchKind.LoadAxis16Bit && !LoadAxisInstalled)
         {
