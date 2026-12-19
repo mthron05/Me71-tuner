@@ -49,6 +49,7 @@ public partial class MainWindow
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        StopLive(quiet: true);
         if (!SmokeTest)
         {
             SaveProject(quiet: true);

@@ -752,7 +752,7 @@ public sealed class LogWindow : Window
         || double.TryParse(box.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
 
     /// <summary>Asks for the port arguments ME7Logger should use (for example "-p COM3", or "-f" for an FTDI cable).</summary>
-    private sealed class PortDialog : Window
+    internal sealed class PortDialog : Window
     {
         private readonly TextBox _box;
 

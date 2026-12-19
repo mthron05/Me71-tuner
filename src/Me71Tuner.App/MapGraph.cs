@@ -79,6 +79,7 @@ public sealed class MapGraph : FrameworkElement
     private double[,]? _overlay;
     private string _overlayLabel = "";
     private int[,]? _trace;
+    private IReadOnlyList<(int Row, int Col, double Weight)>? _live;
     private (int Row, int Col)? _dragging;
     private Rect _plot;
     private (double Min, double Max) _plotRange;
@@ -95,6 +96,13 @@ public sealed class MapGraph : FrameworkElement
     }
 
     /// <summary>Logged samples per cell, drawn as circles sized by count, or null.</summary>
+    /// <summary>Live view: rings on the cells the engine is using right now (bigger = counts more).</summary>
+    public void SetLive(IReadOnlyList<(int Row, int Col, double Weight)>? cells)
+    {
+        _live = cells;
+        InvalidateVisual();
+    }
+
     public void SetTrace(int[,]? hits)
     {
         _trace = hits is not null && _values is not null && hits.GetLength(0) == Rows && hits.GetLength(1) == Cols ? hits : null;
@@ -249,6 +257,18 @@ public sealed class MapGraph : FrameworkElement
         else
         {
             DrawSurface(dc, w, h);
+        }
+        if (_live is { } live)
+        {
+            var livePen = new Pen(new SolidColorBrush(Color.FromRgb(0x3D, 0xF5, 0x8A)), 2.5);
+            foreach (var (r, c, weight) in live)
+            {
+                foreach (var hit in _hitPoints.Where(p => p.Row == r && p.Col == c))
+                {
+                    var radius = 5 + (9 * weight);
+                    dc.DrawEllipse(new SolidColorBrush(Color.FromArgb((byte)(60 + (140 * weight)), 0x3D, 0xF5, 0x8A)), livePen, hit.At, radius, radius);
+                }
+            }
         }
         if (_hover is { } hv)
         {

@@ -44,6 +44,25 @@ public sealed class MapCell(double initial, double stock, Func<double, double> w
 
     public string ToolTip => "Stock: " + Stock.ToString("0.#####", CultureInfo.CurrentCulture) + (trace is null ? "" : "\n" + trace);
 
+    private int _live;
+
+    /// <summary>Live view: 2 = the cell the engine is on now, 1 = a neighbor it's interpolating with, 0 = not in use.</summary>
+    public int Live
+    {
+        get => _live;
+        set
+        {
+            if (value != _live)
+            {
+                _live = value;
+                OnChanged();
+            }
+        }
+    }
+
+    /// <summary>Where this cell is in the map (row, column), whatever the grid layout.</summary>
+    public (int Row, int Col) At { get; init; }
+
     /// <summary>Logged samples landed in this cell (see Logging > Show logged data on maps).</summary>
     public bool HasTrace => trace is not null;
 

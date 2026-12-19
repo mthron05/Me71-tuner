@@ -757,6 +757,8 @@ public partial class MainWindow : Window
         {
             return;
         }
+        // One cable, one logger: the live view has to let go of the port first.
+        StopLive(quiet: true);
         var window = new LogWindow(_session, _settings, () =>
         {
             AfterPatchChange();
@@ -1075,7 +1077,7 @@ public partial class MainWindow : Window
         }
         var trace = TraceFor(name);
         MapCell Cell(int r, int c) => viewOnly
-            ? new(display[r, c], display[r, c], _ => display[r, c], Heat)
+            ? new(display[r, c], display[r, c], _ => display[r, c], Heat) { At = (r, c) }
             : CellFor(r, c);
         MapCell CellFor(int r, int c) => new(working[r, c], stock[r, c], v =>
         {
@@ -1105,7 +1107,7 @@ public partial class MainWindow : Window
             var stored = session.SetValue(name, r, c, v);
             ApplyLinked(name, [(r, c, stored - old)]);
             return stored;
-        }, Heat, trace is null ? null : TraceText(trace, r, c));
+        }, Heat, trace is null ? null : TraceText(trace, r, c)) { At = (r, c) };
 
         var rows = new List<MapRow>();
         int displayColumns;
@@ -1172,6 +1174,19 @@ public partial class MainWindow : Window
         traced.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(0, 0, 0, 2)));
         style.Triggers.Add(traced);
         style.Triggers.Add(trigger);
+        // Live view: the cell the engine is on now, and the neighbors it's blending with.
+        var liveGreen = new SolidColorBrush(Color.FromRgb(0x3D, 0xF5, 0x8A));
+        var near = new DataTrigger { Binding = new Binding($"Cells[{column}].Live"), Value = 1 };
+        near.Setters.Add(new Setter(BorderBrushProperty, liveGreen));
+        near.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(2)));
+        style.Triggers.Add(near);
+        var on = new DataTrigger { Binding = new Binding($"Cells[{column}].Live"), Value = 2 };
+        on.Setters.Add(new Setter(BackgroundProperty, liveGreen));
+        on.Setters.Add(new Setter(ForegroundProperty, Brushes.Black));
+        on.Setters.Add(new Setter(FontWeightProperty, FontWeights.Bold));
+        on.Setters.Add(new Setter(BorderBrushProperty, Brushes.White));
+        on.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(2)));
+        style.Triggers.Add(on);
         return style;
     }
 

@@ -71,6 +71,8 @@
                 <MenuItem Header="_Logs and suggestions..." Click="Logs_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
                 <MenuItem Header="_PID helper..." Click="Pid_Click" IsEnabled="{Binding IsEnabled, ElementName=PidButton}" />
                 <Separator />
+                <MenuItem x:Name="LiveMenu" Header="_Live view: follow the engine on the open map" Click="Live_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
+                <Separator />
                 <MenuItem Header="Show logged data on _maps..." Click="TraceLogs_Click" />
                 <MenuItem Header="_Clear logged data from maps" Click="ClearTrace_Click" />
             </MenuItem>
@@ -116,6 +118,8 @@
                 <Separator />
                 <Button x:Name="LogsButton" Content="Logs and suggestions..." Click="Logs_Click" IsEnabled="False" Padding="8,3"
                         ToolTip="Start ME7Logger, load logs, and review edits worked out from them" />
+                <Button x:Name="LiveButton" Content="● Live view" Click="Live_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" Padding="8,3"
+                        ToolTip="Connect ME7Logger and highlight the cell the engine is using right now on the open map (read only)" />
                 <Button x:Name="PidButton" Content="PID helper..." Click="Pid_Click" IsEnabled="False" Padding="8,3"
                         ToolTip="Scratch copy of a boost map you can fill from rpm points or logs, then write to the map" />
                 <Separator />
@@ -137,6 +141,9 @@
                 <TextBlock x:Name="ChecksumStatus" Text="" />
             </StatusBarItem>
             <Separator />
+            <StatusBarItem>
+                <TextBlock x:Name="LiveStatus" Text="" Foreground="#3DF58A" FontWeight="SemiBold" />
+            </StatusBarItem>
             <StatusBarItem>
                 <TextBlock x:Name="ProjectStatus" Text="No project: Projects > New project keeps your place." />
             </StatusBarItem>

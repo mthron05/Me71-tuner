@@ -121,6 +121,13 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     until you tune them). Stock load axes are 8-bit and stop at 191.25%; only KFZW/KFZW2 with the 16-bit load axis
     patch (and a few 16-bit axes) go higher, and those that can't are listed with the reason.
 
+18. **Live view** (toolbar "● Live view", or Logging menu): runs ME7Logger in the background and highlights, a few
+    times a second, the cell the engine is using on the open map (filled green) and the neighbors it interpolates
+    with (green outline), on the table and the graph. The status bar shows the live axis values and the value read
+    from the map. Axes are matched to logged variables by units (rpm -> nmot_w, load -> rl_w, ...); if a variable
+    is missing it says which. Read only: maps can't be changed in the running ECU (ME7.1 reads them from the
+    soldered flash chip), so edits still go in by flashing. The live session is kept as a log.
+
 16. **Projects** (Projects menu): a project remembers the base file, XDF, every edit (stored like a profile, the base
     file is never changed), the car setup, the map you were on, loaded logs and tool settings. It saves itself a
     couple of seconds after each change and when the app closes, and the last project reopens at startup. Projects
