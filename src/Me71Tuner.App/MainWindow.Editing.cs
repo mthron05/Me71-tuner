@@ -67,7 +67,7 @@ public partial class MainWindow
     private string ChangeLogPath() =>
         _projectPath is not null
             ? _projectPath.Replace(TuneProject.Extension, "", StringComparison.OrdinalIgnoreCase) + ".changes.log"
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Kennfeld", "changes.log");
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppSettings.FolderName, "changes.log");
 
     private void WriteChangeLog(string line)
     {

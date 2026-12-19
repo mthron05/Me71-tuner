@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Me71Tuner.App;
 
-/// <summary>Paths the app remembers between runs, stored in %AppData%\Kennfeld\settings.json (settings from the older %AppData%\Me71Tuner folder are read once).</summary>
+/// <summary>Paths the app remembers between runs, stored in %AppData%\ME7 Workshop\settings.json (settings from the older Kennfeld and Me71Tuner folders are read once).</summary>
 public sealed class AppSettings
 {
     public string? Me7SumPath { get; set; }
@@ -47,24 +47,70 @@ public sealed class AppSettings
         LastProjectPath = path;
     }
 
-    private static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Kennfeld", "settings.json");
+    /// <summary>Folder name under %AppData% and Documents.</summary>
+    public const string FolderName = "ME7 Workshop";
 
-    private static string OldFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Me71Tuner", "settings.json");
+    /// <summary>Names the app had before; their settings and projects carry over.</summary>
+    private static readonly string[] OldFolderNames = ["Kennfeld", "Me71Tuner"];
+
+    private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    private static string FilePath => Path.Combine(AppData, FolderName, "settings.json");
 
     public static AppSettings Load()
     {
         try
         {
-            var path = File.Exists(FilePath) ? FilePath : File.Exists(OldFilePath) ? OldFilePath : null;
-            return path is not null
+            var path = File.Exists(FilePath)
+                ? FilePath
+                : OldFolderNames.Select(n => Path.Combine(AppData, n, "settings.json")).FirstOrDefault(File.Exists);
+            var settings = path is not null
                 ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings()
                 : new AppSettings();
+            settings.MoveOldProjects();
+            return settings;
         }
         catch (JsonException)
         {
             return new AppSettings();
+        }
+    }
+
+    /// <summary>
+    /// Moves Documents\Kennfeld (projects and their change logs) to Documents\ME7 Workshop the first time the renamed
+    /// app runs, and points the recent-project list at the new place. Leaves everything alone if it can't move.
+    /// </summary>
+    private void MoveOldProjects()
+    {
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var target = Path.Combine(documents, FolderName);
+        var old = Path.Combine(documents, "Kennfeld");
+        if (Directory.Exists(target) || !Directory.Exists(old))
+        {
+            return;
+        }
+        try
+        {
+            Directory.Move(old, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+        string Fix(string p) => p.StartsWith(old + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            ? target + p[old.Length..]
+            : p;
+        RecentProjects = RecentProjects.Select(Fix).ToList();
+        if (LastProjectPath is not null)
+        {
+            LastProjectPath = Fix(LastProjectPath);
+        }
+        try
+        {
+            Save();
+        }
+        catch (IOException)
+        {
         }
     }
 

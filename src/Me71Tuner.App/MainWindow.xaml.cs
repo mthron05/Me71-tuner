@@ -321,7 +321,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void MapSearch_Changed(object sender, TextChangedEventArgs e) => ApplyMapFilter();
+    private void MapSearch_Changed(object sender, RoutedEventArgs e) => ApplyMapFilter();
 
     /// <summary>Hides maps whose name, description and group don't contain the search text; empty groups are hidden too.</summary>
     private void ApplyMapFilter()
@@ -339,6 +339,11 @@ public partial class MainWindow : Window
         if (item.Tag is string name)
         {
             var map = _session?.Get(name);
+            if (CoreOnlyBox.IsChecked == true && map is { Map.IsExtra: true })
+            {
+                item.Visibility = Visibility.Collapsed;
+                return false;
+            }
             var visible = query.Length == 0 || map is null
                 || map.Map.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                 || map.Map.Purpose.Contains(query, StringComparison.OrdinalIgnoreCase)
@@ -360,7 +365,7 @@ public partial class MainWindow : Window
             anyVisible |= FilterItem(child, query, path);
         }
         item.Visibility = anyVisible ? Visibility.Visible : Visibility.Collapsed;
-        if (query.Length > 0 && anyVisible)
+        if ((query.Length > 0 || CoreOnlyBox.IsChecked == true) && anyVisible)
         {
             item.IsExpanded = true;
         }
@@ -370,6 +375,7 @@ public partial class MainWindow : Window
     /// <summary>Shows the session's sensor and load-axis state in the dropdowns without triggering their handlers.</summary>
     private void SyncPatchCombos()
     {
+        RefreshInstalled();
         _syncingCombos = true;
         try
         {
@@ -620,7 +626,7 @@ public partial class MainWindow : Window
 
     private string ProfilesFolder()
     {
-        var folder = Path.Combine(Path.GetDirectoryName(_session!.StockPath) ?? ".", "Kennfeld profiles");
+        var folder = Path.Combine(Path.GetDirectoryName(_session!.StockPath) ?? ".", "ME7 Workshop profiles");
         Directory.CreateDirectory(folder);
         return folder;
     }
@@ -760,6 +766,51 @@ public partial class MainWindow : Window
         MarkProjectDirty();
     }
 
+    /// <summary>Lists the patches and switches found in the open file (2-step, load axis, 5120, deletes, switches).</summary>
+    private void RefreshInstalled()
+    {
+        if (InstalledPanel is null)
+        {
+            return;
+        }
+        InstalledPanel.Children.Clear();
+        if (_session is null)
+        {
+            InstalledPanel.Children.Add(new TextBlock { Text = "Open a file to check.", Foreground = (Brush)FindResource("SubtleTextBrush") });
+            return;
+        }
+        var features = InstalledFeatures.Scan(_session);
+        var on = features.Where(f => f.State != FeatureState.Off).ToList();
+        if (on.Count == 0)
+        {
+            InstalledPanel.Children.Add(new TextBlock
+            {
+                Text = "Nothing installed: no 2-step, load axis or 5120 patch, no deletes or switches.",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)FindResource("SubtleTextBrush"),
+            });
+        }
+        foreach (var f in on)
+        {
+            var (mark, color, label) = f.State switch
+            {
+                FeatureState.InFile => ("✔", Color.FromRgb(0x5C, 0xC8, 0x7A), "in file"),
+                FeatureState.AddedNow => ("✚", Color.FromRgb(0x5A, 0xA9, 0xF0), "added now"),
+                _ => ("!", Color.FromRgb(0xF0, 0xA0, 0x40), "other version?"),
+            };
+            InstalledPanel.Children.Add(new TextBlock
+            {
+                Text = $"{mark} {f.Name}  ({label})",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = new SolidColorBrush(color),
+                ToolTip = f.Detail,
+                Margin = new Thickness(0, 1, 0, 1),
+            });
+        }
+        var off = features.Where(f => f.State == FeatureState.Off).Select(f => f.Name + ": " + f.Detail);
+        InstalledPanel.ToolTip = "Not installed:\n" + string.Join("\n", off);
+    }
+
     private void BuildTree()
     {
         MapTree.Items.Clear();
@@ -767,23 +818,24 @@ public partial class MainWindow : Window
         {
             return;
         }
-        foreach (var group in _session.Maps.GroupBy(m => m.Map.Group))
+        foreach (var group in _session.Maps.GroupBy(m => m.Map.Group).OrderBy(g => g.Key))
         {
+            var coreCount = group.Count(m => !m.Map.IsExtra);
             var groupItem = new TreeViewItem
             {
                 Header = EssentialMaps.DisplayName(group.Key),
-                IsExpanded = group.Key != MapGroup.AllMaps,
+                IsExpanded = group.Key != MapGroup.AllMaps && coreCount > 0,
                 FontWeight = FontWeights.SemiBold,
                 ToolTip = group.Key == MapGroup.AllMaps
-                    ? "Every other entry in your XDF, sorted by its categories. Change these only when you know what they do."
-                    : null,
+                    ? "XDF entries that don't belong to a tuning area, sorted by their categories. Change these only when you know what they do."
+                    : $"{group.Count()} maps, {coreCount} core tuning maps (★ first)",
             };
             if (group.Key == MapGroup.AllMaps)
             {
                 foreach (var category in group.GroupBy(m => MapHelp.CategoryDisplayName(m.Map.Category ?? "Uncategorized")).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
                 {
                     var categoryItem = new TreeViewItem { Header = category.Key, IsExpanded = false, FontWeight = FontWeights.Normal };
-                    foreach (var map in category.OrderBy(m => m.Map.Name, StringComparer.OrdinalIgnoreCase))
+                    foreach (var map in category.OrderBy(m => m.Map.IsExtra).ThenBy(m => m.Map.Name, StringComparer.OrdinalIgnoreCase))
                     {
                         categoryItem.Items.Add(MapItem(map));
                     }
@@ -792,7 +844,12 @@ public partial class MainWindow : Window
             }
             else
             {
-                foreach (var map in group)
+                // Core maps keep their curated order, then every other XDF map of the same area by name.
+                foreach (var map in group.Where(m => !m.Map.IsExtra))
+                {
+                    groupItem.Items.Add(MapItem(map));
+                }
+                foreach (var map in group.Where(m => m.Map.IsExtra).OrderBy(m => m.Map.Name, StringComparer.OrdinalIgnoreCase))
                 {
                     groupItem.Items.Add(MapItem(map));
                 }
@@ -808,7 +865,7 @@ public partial class MainWindow : Window
         Header = TreeLabel(map),
         Tag = map.Map.Name,
         FontWeight = FontWeights.Normal,
-        Foreground = (Brush)FindResource(map.IsAvailable ? "TextBrush" : "DisabledTextBrush"),
+        Foreground = (Brush)FindResource(!map.IsAvailable ? "DisabledTextBrush" : map.Map.IsExtra ? "TextBrush" : "AccentBrush"),
         ToolTip = !map.IsAvailable
             ? map.Problem
             : map.Map.IsExtra
@@ -837,12 +894,14 @@ public partial class MainWindow : Window
 
     private string TreeLabel(ResolvedMap map)
     {
+        // Core tuning maps carry a star; other XDF maps get matching padding so names line up.
+        var name = (map.Map.IsExtra ? "    " : "★ ") + map.Map.Name;
         if (!map.IsAvailable)
         {
-            return $"{map.Map.Name}  (unavailable)";
+            return $"{name}  (unavailable)";
         }
         var changed = _session!.ChangedCellCount(map.Map.Name);
-        return changed > 0 ? $"{map.Map.Name}  ({changed} changed)" : map.Map.Name;
+        return changed > 0 ? $"{name}  ({changed} changed)" : name;
     }
 
     private void RefreshTreeLabels()
@@ -1128,6 +1187,7 @@ public partial class MainWindow : Window
 
     private void OnMapEdited()
     {
+        RefreshInstalled();
         RecordHistory();
         RefreshGraph();
         RefreshTreeLabels();
@@ -1280,7 +1340,7 @@ public partial class MainWindow : Window
         }
         if (Me7Sum() is null)
         {
-            blockers.Add("The checksum tool (tools\\me7sum.exe) is missing. Unzip the whole download, keeping the tools folder next to Kennfeld.exe, or set ME7Sum's location in Settings.");
+            blockers.Add("The checksum tool (tools\\me7sum.exe) is missing. Unzip the whole download, keeping the tools folder next to ME7Workshop.exe, or set ME7Sum's location in Settings.");
         }
         if (_session.Changes().Count == 0 && !_session.PatchesAddedThisSession && _session.ChangedAxes().Count == 0)
         {

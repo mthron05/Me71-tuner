@@ -1,6 +1,6 @@
-# Kennfeld
+# ME7 Workshop
 
-*Kennfeld* is the German word for "map" that Bosch uses throughout ME7.
+Tuning tools for the Bosch ME7.1 in one place (formerly "Kennfeld"; settings and projects carry over).
 
 A Windows tuner for any car running the Bosch ME7.1 **8D0907551M** (the 2.7T twin-turbo ECU, manual-gearbox
 software). Nothing in it assumes a particular car's hardware: turbos, injectors, MAF housing, MAP sensor and the
@@ -86,7 +86,7 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     (KFDMDARO 50 % pedal column = 100 % in every gear) and *Soft launch limiter* (you enter the launch rpm for NMAX
     and the redline for NMAXOG; VNMX 1.25 km/h, DNMAXH 50, ITNMXH 0, TMOTNMX -48 °C, TNMXH 655.35 s; NMAXF kept 300 rpm
     above the redline). Rev-limit checks use the higher of NMAX and NMAXOG. Gear detection (NVQUOT) and EGT sensor
-    scaling are not switches: edit those maps under "All other maps" with your own values.
+    scaling are not switches: edit those maps in their group of the map list with your own values.
 12. **MAF scaling** (Car setup panel or Tools menu): rescale MLHFM for a new housing (area ratio from the old and new
     inside diameters, or a %), or switch the sensor type between Hitachi (MLOFS 0) and Bosch (MLOFS 200 kg/h, S4wiki),
     optionally keeping the same airflow, and load the new sensor's curve from another .bin + .xdf or paste it as
@@ -114,7 +114,7 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 16. **Projects** (Projects menu): a project remembers the base file, XDF, every edit (stored like a profile, the base
     file is never changed), the car setup, the map you were on, loaded logs and tool settings. It saves itself a
     couple of seconds after each change and when the app closes, and the last project reopens at startup. Projects
-    live in Documents\Kennfeld\Projects as `.me71project.json` files.
+    live in Documents\ME7 Workshop\Projects as `.me71project.json` files.
 
 17. **Look and graphs**: a dark theme across every window, heat-colored map tables (low blue to high red; changed
     cells get an amber outline and bold text), and a graph under each map: curves as lines (yours over stock,
@@ -140,8 +140,13 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 - **Toolbar**: the everyday buttons: open, save, flash, logs, PID helper, profiles.
 - **Car setup panel** (left): MAP sensor, load axis, sensor/valve deletes, tool buttons and the linked-map switches.
 - **Find map** box above the map list filters by name or by what a map does (e.g. "boost", "injector").
-- **All other maps in your XDF**: below the core groups, every other entry in the definition, sorted by the XDF's
-  own categories (Bosch function codes such as PROKON get an English name). Entries that point at the same data as a
+- **Map list**: every entry in the definition is sorted into its tuning area (boost control, fueling, timing, cold
+  start, idle and torque, cams, diagnostics...) from its XDF category, Bosch function and name. Core tuning maps are
+  marked ★ and listed first in each area; "★ only" hides the rest. Anything that fits no area goes to "Other maps",
+  sorted by the XDF's own categories (Bosch function codes such as PROKON get an English name).
+- **Installed in this file** (Car setup panel): shows whether the open file already has the 2-step / no-lift shift
+  code, the 16-bit load axis, the 5120 MAP sensor patch, the deletes and the simple switches; "other version?" means
+  the bytes are changed but not with this app's version. Entries that point at the same data as a
   core map, code-patch entries and the launch-control settings are left out. Changes to these maps are listed in the
   safety checks. German descriptions get a rough word-for-word English line.
 - **Bosch function sheets**: map descriptions, the Bosch function and its PDF page come from two sheets: the
@@ -168,7 +173,7 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
 
 ## Setup
 
-1. Download the latest build from this repository's **Releases** (`Kennfeld-win-x64.zip`, run `Kennfeld.exe`), or build
+1. Download the latest build from this repository's **Releases** (`ME7Workshop-win-x64.zip`, run `ME7Workshop.exe`), or build
    it yourself with the .NET 8 SDK on Windows: `dotnet publish src/Me71Tuner.App -c Release -r win-x64`.
 2. Checksums are built in: **ME7Sum** (BSD, [nyetwurk/ME7Sum](https://github.com/nyetwurk/ME7Sum), commit `7dd221c`)
    is built by CI and shipped in the `tools` folder next to the app, and the app uses it automatically. Keep the

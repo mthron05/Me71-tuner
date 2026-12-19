@@ -8,7 +8,7 @@ namespace Me71Tuner.App;
 public partial class App : Application
 {
     /// <summary>Shown in window titles and dialogs.</summary>
-    public const string ProductName = "Kennfeld";
+    public const string ProductName = "ME7 Workshop";
 
     protected override void OnStartup(StartupEventArgs e)
     {

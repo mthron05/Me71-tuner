@@ -268,8 +268,8 @@ public static partial class MapHelp
         "1. Open your stock file and its XDF (File > Open, or Ctrl+O). The app checks the stock checksums.\n" +
         "2. Enter your car's modifications on the Car setup page (injectors, MAF, MAP sensor, throttle body, load axis,\n" +
         "   deletes, switches) and Apply. Save it as a car setup file to reuse it on another file.\n" +
-        "3. Edit maps. The core tuning maps are grouped at the top of the list; every other map in your XDF is under\n" +
-        "   \"All other maps in your XDF\", sorted by the XDF's categories. Use Find map to search by name or by what a map does.\n" +
+        "3. Edit maps. Every map in your XDF is sorted into its area (boost, fueling, timing...). Core tuning maps are\n" +
+        "   starred and listed first in each area; tick \"★ only\" to hide the rest. Use Find map to search by name or by what it does.\n" +
         "   Bold = changed from stock. Grey = can't be edited (the reason is in its tooltip).\n" +
         "4. Read the safety checks under the map. Errors block saving; warnings need the tick box.\n" +
         "5. Save a new file (File > Save, or Ctrl+S). Checksums are corrected and verified with the built-in ME7Sum.\n" +

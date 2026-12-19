@@ -13,8 +13,12 @@ public enum MapGroup
     ThrottleBody,
     LaunchAndShift,
     Deletes,
+    ColdStart,
+    IdleAndTorque,
+    Cams,
+    Diagnostics,
 
-    /// <summary>Every other entry in the definition, grouped by its XDF category.</summary>
+    /// <summary>Definition entries that fit no other group.</summary>
     AllMaps,
 }
 
@@ -175,10 +179,11 @@ public static class EssentialMaps
             }
             used.Add(name);
             var description = FirstLine(table.Description);
-            var map = new EssentialMap(name, MapGroup.AllMaps, description.Length > 0 ? description : "No description in the XDF", "")
+            var category = table.Categories.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)) ?? "Uncategorized";
+            var map = new EssentialMap(name, GroupFor(category, FunctionSheet.Find(table.Title)?.Function, table.Title), description.Length > 0 ? description : "No description in the XDF", "")
             {
                 FixedTable = table,
-                Category = table.Categories.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)) ?? "Uncategorized",
+                Category = category,
                 XdfTitle = table.Title,
             };
             result.Add(new ResolvedMap(map, table, table.IsSupported ? null : table.UnsupportedReason));
@@ -226,6 +231,133 @@ public static class EssentialMaps
         return new ResolvedMap(map, chosen, null);
     }
 
+    /// <summary>
+    /// Which group an XDF entry belongs in: first by its XDF category, then by its Bosch function (from the function
+    /// sheets), then by name. Anything left over goes in "Other maps".
+    /// </summary>
+    public static MapGroup GroupFor(string category, string? function, string title)
+    {
+        var c = category.ToLowerInvariant();
+        var f = (function ?? "").ToUpperInvariant();
+        var t = title.ToUpperInvariant();
+
+        // XDF categories (community 8D0907551M XDFs and similar).
+        if (c.Contains("diag") || c.Contains("dtc") || c.Contains("misfire") || c.StartsWith("prokon") || c.StartsWith("kdiag")
+            || c == "can" || c.Contains("emission") || c.Contains("brake booster") || c.Contains("my maps"))
+        {
+            return MapGroup.Diagnostics;
+        }
+        if (c.Contains("rlmax") || c.Contains("pssol") || c.Contains("plsol"))
+        {
+            return MapGroup.LoadAndBoostRequest;
+        }
+        if (c.Contains("boost") || c.Contains("ldob"))
+        {
+            return MapGroup.BoostControl;
+        }
+        if (c.Contains("start and warm") || c.Contains("warm up") || c.Contains("warm-up"))
+        {
+            return MapGroup.ColdStart;
+        }
+        if (c.Contains("knock") || c.Contains("timing") || c.Contains("ignition"))
+        {
+            return MapGroup.Timing;
+        }
+        if (c.Contains("fuel") || c.Contains("lambda") || c.Contains("esuka") || c.Contains("exhaust gas temperature") || c.Contains("injection"))
+        {
+            return MapGroup.Fueling;
+        }
+        if (c.Contains("speed maximum") || c.Contains("speed limiter") || c.Contains("engine speed (misc)") || c.Contains("rev limit"))
+        {
+            return MapGroup.Limiters;
+        }
+        if (c.Contains("idle") || c.Contains("torque") || c.Contains("armd") || c.StartsWith("md") || c.StartsWith("ggcasr")
+            || c.Contains("asr") || c.Contains("compressor") || c.StartsWith("kos"))
+        {
+            return MapGroup.IdleAndTorque;
+        }
+        if (c.Contains("cam"))
+        {
+            return MapGroup.Cams;
+        }
+        if (c.Contains("throttle") || c.Contains("pedal"))
+        {
+            return MapGroup.ThrottleBody;
+        }
+        if (c.Contains("maf") || c.StartsWith("gg") || c.Contains("sensor"))
+        {
+            return MapGroup.SensorScaling;
+        }
+
+        // Bosch function names.
+        if (f.Length > 0)
+        {
+            if (f is "ESSTT" or "ESNST" or "ESWL" or "STADAP")
+            {
+                return MapGroup.ColdStart;
+            }
+            if (f is "LDRLMX" or "BGSRM" or "BGPLGU" or "LDRPLS")
+            {
+                return MapGroup.LoadAndBoostRequest;
+            }
+            if (f.StartsWith("LD") || f is "LDOB" or "GGDSAS")
+            {
+                return MapGroup.BoostControl;
+            }
+            if (f.StartsWith("ZW") || f.StartsWith("KR") || f == "ZUESZ")
+            {
+                return MapGroup.Timing;
+            }
+            if (f.StartsWith("ES") || f.StartsWith("LAM") || f.StartsWith("RK") || f == "ATR")
+            {
+                return MapGroup.Fueling;
+            }
+            if (f.StartsWith("NMAX") || f == "BGVMAX" || f == "DNMAX")
+            {
+                return MapGroup.Limiters;
+            }
+            if (f.StartsWith("LLR") || f.StartsWith("MD") || f == "ARMD" || f == "KOS")
+            {
+                return MapGroup.IdleAndTorque;
+            }
+            if (f.StartsWith("NW"))
+            {
+                return MapGroup.Cams;
+            }
+            if (f.StartsWith("GGPED") || f.StartsWith("BGWDK") || f == "BGWPFGR")
+            {
+                return MapGroup.ThrottleBody;
+            }
+            if (f.StartsWith("GG"))
+            {
+                return MapGroup.SensorScaling;
+            }
+            if (f.StartsWith('D') || f.StartsWith("PROKON"))
+            {
+                return MapGroup.Diagnostics;
+            }
+        }
+
+        // Names, as a last resort.
+        if (t.StartsWith("KFZW") || t.StartsWith("KR"))
+        {
+            return MapGroup.Timing;
+        }
+        if (t.StartsWith("KFLDR") || t.StartsWith("LDR") || t.StartsWith("KFLDI"))
+        {
+            return MapGroup.BoostControl;
+        }
+        if (t.StartsWith("NMAX"))
+        {
+            return MapGroup.Limiters;
+        }
+        if (t.StartsWith("CD") || t.StartsWith("CLA") || t.StartsWith("CW"))
+        {
+            return MapGroup.Diagnostics;
+        }
+        return MapGroup.AllMaps;
+    }
+
     public static string DisplayName(MapGroup group) => group switch
     {
         MapGroup.LoadAndBoostRequest => "Load and boost request",
@@ -234,10 +366,14 @@ public static class EssentialMaps
         MapGroup.Timing => "Timing",
         MapGroup.Limiters => "Limiters",
         MapGroup.SensorScaling => "Sensor scaling",
-        MapGroup.ThrottleBody => "Throttle body",
+        MapGroup.ThrottleBody => "Throttle and pedal",
         MapGroup.LaunchAndShift => "Launch and no-lift shift",
         MapGroup.Deletes => "Sensor and valve deletes",
-        MapGroup.AllMaps => "All other maps in your XDF",
+        MapGroup.ColdStart => "Cold start and warm-up",
+        MapGroup.IdleAndTorque => "Idle, torque and drivability",
+        MapGroup.Cams => "Cam timing",
+        MapGroup.Diagnostics => "Diagnostics and configuration",
+        MapGroup.AllMaps => "Other maps",
         _ => group.ToString(),
     };
 }

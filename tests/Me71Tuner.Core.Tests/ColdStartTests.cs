@@ -158,3 +158,25 @@ public class ColdStartTests
         Assert.Equal(session.ReadWorking("KFZW")[0, 0], reopened.ReadWorking("KFZW")[0, 0], 6);
     }
 }
+
+public class InstalledFeaturesTests
+{
+    [Fact]
+    public void StockFileShowsNoPatchesAndDetectsAddedOnes()
+    {
+        var bin = Environment.GetEnvironmentVariable("ME71_STOCK_BIN");
+        var xdf = Environment.GetEnvironmentVariable("ME71_XDF");
+        if (!File.Exists(bin) || !File.Exists(xdf))
+        {
+            return;
+        }
+        var session = TuneSession.Open(bin!, XdfParser.Load(xdf!));
+        var before = InstalledFeatures.Scan(session);
+        Assert.All(before.Take(3), f => Assert.Equal(FeatureState.Off, f.State));
+
+        HardwareDeletes.Set(session, HardwareDelete.EgtSensors, true);
+        var after = InstalledFeatures.Scan(session);
+        Assert.Equal(FeatureState.AddedNow, after.Single(f => f.Name == HardwareDeletes.DisplayName(HardwareDelete.EgtSensors)).State);
+        Assert.Contains("EGT", InstalledFeatures.Summary(after));
+    }
+}

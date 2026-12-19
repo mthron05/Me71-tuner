@@ -568,7 +568,7 @@ public sealed class LogWindow : Window
         _settings.Save();
 
         // Logs go next to the stock file, written as they arrive (-r) so they can be shown live and survive a stop.
-        var folder = Path.Combine(Path.GetDirectoryName(_session.StockPath)!, "Kennfeld logs");
+        var folder = Path.Combine(Path.GetDirectoryName(_session.StockPath)!, "ME7 Workshop logs");
         Directory.CreateDirectory(folder);
         _liveLogPath = Path.Combine(folder, $"log-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
         var exe = _settings.Me7LoggerPath;

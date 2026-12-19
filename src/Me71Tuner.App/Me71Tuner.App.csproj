@@ -7,17 +7,17 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Me71Tuner.App</RootNamespace>
-    <AssemblyName>Kennfeld</AssemblyName>
-    <ApplicationIcon>kennfeld.ico</ApplicationIcon>
-    <Product>Kennfeld</Product>
-    <Description>Kennfeld: tuning tools for the Bosch ME7.1 8D0907551M</Description>
+    <AssemblyName>ME7Workshop</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Product>ME7 Workshop</Product>
+    <Description>ME7 Workshop: tuning tools for the Bosch ME7.1 8D0907551M</Description>
     <!-- Lets the app compile on Linux/macOS CI; it only runs on Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="kennfeld.ico" />
+    <Resource Include="app.ico" />
   </ItemGroup>
 
   <ItemGroup>

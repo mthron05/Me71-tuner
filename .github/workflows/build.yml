@@ -46,11 +46,11 @@ jobs:
       - name: Smoke test (app starts and renders with the theme)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath publish/Kennfeld.exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardError smoke-err.txt
+          $p = Start-Process -FilePath publish/ME7Workshop.exe -ArgumentList "--smoke-test" -PassThru -RedirectStandardError smoke-err.txt
           $null = $p.Handle
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "Kennfeld.exe did not finish its smoke test" }
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "ME7Workshop.exe did not finish its smoke test" }
           Get-Content smoke-err.txt -ErrorAction SilentlyContinue
-          if ($p.ExitCode -ne 0) { throw "Kennfeld.exe smoke test failed with exit code $($p.ExitCode)" }
+          if ($p.ExitCode -ne 0) { throw "ME7Workshop.exe smoke test failed with exit code $($p.ExitCode)" }
 
       - name: Build NefMoto ecuflash
         shell: pwsh
@@ -80,7 +80,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kennfeld-win-x64
+          name: ME7Workshop-win-x64
           path: publish/
 
       # Pushes to first-version also publish the .exe as a pre-release, so it has a plain download link.
@@ -91,5 +91,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "build-${{ github.run_number }}"
-          Compress-Archive -Path publish/* -DestinationPath Kennfeld-win-x64.zip
-          gh release create $tag Kennfeld-win-x64.zip --prerelease --target ${{ github.sha }} --title "Kennfeld build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Unzip the whole folder: Kennfeld.exe plus the flasher folder (NefMoto ecuflash, GPL-3.0) and the tools folder (ME7Sum checksums, BSD). Not tested in a car."
+          Compress-Archive -Path publish/* -DestinationPath ME7Workshop-win-x64.zip
+          gh release create $tag ME7Workshop-win-x64.zip --prerelease --target ${{ github.sha }} --title "ME7 Workshop build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Unzip the whole folder: ME7Workshop.exe plus the flasher folder (NefMoto ecuflash, GPL-3.0) and the tools folder (ME7Sum checksums, BSD). Not tested in a car."
