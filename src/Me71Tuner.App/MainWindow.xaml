@@ -171,10 +171,10 @@
                             </Grid.RowDefinitions>
                             <TextBlock Text="MAP sensor" VerticalAlignment="Center" />
                             <ComboBox x:Name="SensorCombo" Grid.Column="1" IsEnabled="False" SelectionChanged="Sensor_Changed" Margin="0,1"
-                                      ToolTip="3 and 4 bar sensors need the 5120 patch, which this adds. You enter the sensor's DSLGRAD and DSLOFS yourself.">
+                                      ToolTip="3 and 4 bar sensors need the 5120 patch, which this adds, and fills in DSLGRAD/DSLOFS for the Bosch part shown. Overwrite them if your sensor differs.">
                                 <ComboBoxItem Content="Stock (2.5 bar)" />
-                                <ComboBoxItem Content="3 bar" />
-                                <ComboBoxItem Content="4 bar" />
+                                <ComboBoxItem Content="3 bar (Bosch 0 281 002 401)" />
+                                <ComboBoxItem Content="4 bar (Bosch 0 281 006 059)" />
                             </ComboBox>
                             <TextBlock Grid.Row="1" Text="Load axis" VerticalAlignment="Center" />
                             <ComboBox x:Name="LoadAxisCombo" Grid.Row="1" Grid.Column="1" IsEnabled="False" SelectionChanged="LoadAxis_Changed" Margin="0,1"

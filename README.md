@@ -48,7 +48,10 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
      definition (9 code constants, plus every pressure value it lists halved or doubled so it keeps its real
      value). Entries the definition marks unchanged or unsure are left alone and listed for you to review. You
      DSLGRAD/DSLOFS are filled in (3 bar 658.82 / -63.53, 4 bar 875 / 62.5, supplied by the owner; overwrite them
-     if your sensor differs). Picking stock again takes the patch out and puts the file's values back.
+     if your sensor differs). Those values are for Bosch 0 281 002 401 (3 bar) and 0 281 006 059 (4 bar). Safety
+     checks use the sensor's range (3000 / 4000 hPa) as the boost ceiling, and check that the boost sensor fault
+     voltages (UADPLMN/UADPLMX) still cover the whole range with the new slope and offset. Picking stock again takes
+     the patch out and puts the file's values back.
    - *Load axis* dropdown: "16-bit" adds the definition's 16-bit KFZW/KFZW2 load axis patch so ignition maps can
      go above 191% load. The new axis starts as a copy of stock and shows up as "KFZW load axis" under Timing.
    - Both patches are only installed when the code bytes match stock 0002 exactly, are saved in profiles, and

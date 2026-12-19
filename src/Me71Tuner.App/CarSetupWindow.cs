@@ -24,7 +24,7 @@ public sealed class CarSetupWindow : Window
     private readonly TextBox _mafOffset = Box();
     private readonly TextBox _mafOld = Box();
     private readonly TextBox _mafNew = Box();
-    private readonly ComboBox _mapSensor = Combo("Unchanged", "Stock 2.5 bar", "3 bar (adds 5120 patch)", "4 bar (adds 5120 patch)");
+    private readonly ComboBox _mapSensor = Combo("Unchanged", "Stock 2.5 bar", "3 bar, Bosch 0 281 002 401 (adds 5120 patch)", "4 bar, Bosch 0 281 006 059 (adds 5120 patch)");
     private readonly TextBox _dslgrad = Box();
     private readonly TextBox _dslofs = Box();
     private readonly TextBox _tbStock = Box();

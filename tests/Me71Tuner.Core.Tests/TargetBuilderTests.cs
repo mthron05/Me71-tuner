@@ -107,3 +107,27 @@ public class MapSensorScalingTests
         Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Map == "DSLGRAD" && f.Severity == Severity.Error);
     }
 }
+
+public class MapSensorRangeTests
+{
+    [Fact]
+    public void FaultVoltagesCoverTheNewSensors()
+    {
+        var bin = Environment.GetEnvironmentVariable("ME71_STOCK_BIN");
+        var xdf = Environment.GetEnvironmentVariable("ME71_XDF");
+        if (!File.Exists(bin) || !File.Exists(xdf))
+        {
+            return;
+        }
+        foreach (var sensor in new[] { MapSensor.ThreeBar, MapSensor.FourBar })
+        {
+            var session = TuneSession.Open(bin!, XdfParser.Load(xdf!));
+            session.SetMapSensor(sensor);
+            MapSensorScaling.Write(session, sensor);
+            var range = MapSensorScaling.FaultRange(session)!.Value;
+            Assert.True(range.MinHpa < 250, $"{sensor}: {range.MinHpa}");
+            Assert.True(range.MaxHpa >= MapSensorScaling.SensorMaxHpa(sensor)!.Value, $"{sensor}: {range.MaxHpa}");
+            Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Map is "UADPLMN" or "UADPLMX");
+        }
+    }
+}

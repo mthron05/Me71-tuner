@@ -220,11 +220,45 @@ public static class CarSetupApplier
 
 /// <summary>
 /// DSLGRAD (hPa per volt) and DSLOFS (hPa at 0 V) for the 3 and 4 bar sensors, as supplied by the app's owner
-/// (2026-12-19). They match the common Bosch sensors' data: 4 bar 50-400 kPa over 0.5-4.5 V, 3 bar 20-300 kPa
-/// over 0.4-4.65 V. Filled in when one of those sensors is picked; you can still overwrite them.
+/// (2026-12-19) for Bosch 0 281 002 401 (3 bar, 20-300 kPa over 0.4-4.65 V) and 0 281 006 059 (4 bar,
+/// 50-400 kPa over 0.5-4.5 V); the slope and offset reproduce those ranges exactly. Filled in when one of those
+/// sensors is picked; you can still overwrite them.
 /// </summary>
 public static class MapSensorScaling
 {
+    public static string PartNumber(MapSensor sensor) => sensor switch
+    {
+        MapSensor.ThreeBar => "Bosch 0 281 002 401",
+        MapSensor.FourBar => "Bosch 0 281 006 059",
+        _ => "stock",
+    };
+
+    /// <summary>Highest pressure the sensor itself measures (hPa absolute), or null for the stock sensor.</summary>
+    public static double? SensorMaxHpa(MapSensor sensor) => sensor switch
+    {
+        MapSensor.ThreeBar => 3000,
+        MapSensor.FourBar => 4000,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Pressures at the boost sensor's fault voltages (UADPLMN/UADPLMX) with the file's DSLGRAD/DSLOFS: outside
+    /// this range the ECU flags the sensor and goes to limp mode. Null if the definition lacks the maps.
+    /// </summary>
+    public static (double MinHpa, double MaxHpa)? FaultRange(TuneSession session)
+    {
+        foreach (var n in new[] { "DSLGRAD", "DSLOFS", "UADPLMN", "UADPLMX" })
+        {
+            if (!session.TryGetTable(n, out _))
+            {
+                return null;
+            }
+        }
+        var grad = session.ReadWorking("DSLGRAD")[0, 0];
+        var ofs = session.ReadWorking("DSLOFS")[0, 0];
+        return ((grad * session.ReadWorking("UADPLMN")[0, 0]) + ofs, (grad * session.ReadWorking("UADPLMX")[0, 0]) + ofs);
+    }
+
     public static (double Dslgrad, double Dslofs)? For(MapSensor sensor) => sensor switch
     {
         MapSensor.ThreeBar => (658.82, -63.53),

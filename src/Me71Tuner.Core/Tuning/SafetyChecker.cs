@@ -160,6 +160,11 @@ public static class SafetyChecker
         var why = session.Pressure5120Installed
             ? "the ECU can represent even with the 5120 patch"
             : "the ECU can represent without the 5120 patch (choose a 3 or 4 bar MAP sensor to add it)";
+        if (MapSensorScaling.SensorMaxHpa(session.MapSensor) is { } sensorMax && sensorMax < limitHpa)
+        {
+            limitHpa = sensorMax;
+            why = $"your {(session.MapSensor == MapSensor.ThreeBar ? "3" : "4")} bar sensor can measure";
+        }
 
         // Stock KFLDHBN already contains ratios up to 3.0 that boost never reaches, so only flag cells raised
         // above stock into a range the sensor can't read.
@@ -176,6 +181,25 @@ public static class SafetyChecker
             findings.Add(new(Severity.Warning, "5120",
                 "This file adds the 5120 pressure patch from the S4wiki definition. It hasn't been tested on a running car by this app. "
                 + $"Entries the definition marks unchanged or unsure were left alone: {string.Join(", ", Pressure5120Patch.LeftAlone)}. Review them yourself, and have boot-mode recovery ready before flashing."));
+        }
+        if (MapSensorScaling.FaultRange(session) is { } range)
+        {
+            // Overrun vacuum on a turbo engine goes down to roughly 250-300 hPa; a fault limit above that sets a sensor fault.
+            if (range.MinHpa > 250)
+            {
+                findings.Add(new(Severity.Warning, "UADPLMN",
+                    $"With this DSLGRAD/DSLOFS the boost sensor's low fault voltage (UADPLMN) equals {range.MinHpa:0} hPa. Vacuum on overrun can read below that and set a sensor fault. Check UADPLMN against your sensor's lowest output voltage."));
+            }
+            var ceiling = session.Pressure5120Installed ? Pressure5120Patch.MaxPressureHpa : new SafetyLimits().StockMapSensorLimitHpa;
+            if (MapSensorScaling.SensorMaxHpa(session.MapSensor) is { } sensorMax)
+            {
+                ceiling = Math.Min(ceiling, sensorMax);
+            }
+            if (range.MaxHpa < ceiling - 50)
+            {
+                findings.Add(new(Severity.Warning, "UADPLMX",
+                    $"With this DSLGRAD/DSLOFS the boost sensor's high fault voltage (UADPLMX) equals {range.MaxHpa:0} hPa, below the {ceiling:0} hPa the sensor and ECU can read. Boost above {range.MaxHpa:0} hPa would set a sensor fault (limp mode). Check UADPLMX against your sensor's highest output voltage."));
+            }
         }
         if (session.MapSensor == MapSensor.Stock)
         {

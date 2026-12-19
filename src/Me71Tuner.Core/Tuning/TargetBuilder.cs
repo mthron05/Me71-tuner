@@ -194,9 +194,13 @@ public static class TargetBuilder
         var plan = PlanByRpm(session, BoostRatioMap, targets, rpmOnColumns, (_, _, boost) => (ToHpa(boost, unit) + ambientHpa) / ambientHpa);
         var maxAbsolute = targets.Max(t => ToHpa(t.Y, unit)) + ambientHpa;
         var sensor = session.Pressure5120Installed ? Pressure5120Patch.MaxPressureHpa : new SafetyLimits().StockMapSensorLimitHpa;
+        if (MapSensorScaling.SensorMaxHpa(session.MapSensor) is { } sensorMax)
+        {
+            sensor = Math.Min(sensor, sensorMax);
+        }
         if (maxAbsolute > sensor)
         {
-            notes.Add($"Your highest target is {maxAbsolute:0} hPa absolute, above what the {(session.Pressure5120Installed ? "5120-patched" : "stock")} MAP sensor scaling can read ({sensor:0} hPa).");
+            notes.Add($"Your highest target is {maxAbsolute:0} hPa absolute, above what the selected MAP sensor and the ECU's pressure scaling can read ({sensor:0} hPa).");
         }
         notes.Add("KFLDHBN is a ceiling only. The boost you actually get still follows LDRXN, KFMIRL and the boost controller.");
         return new("Boost ceiling (KFLDHBN)", [plan], notes);
