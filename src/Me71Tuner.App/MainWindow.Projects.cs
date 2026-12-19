@@ -369,4 +369,22 @@ public partial class MainWindow
         }
         MarkProjectDirty();
     }
+
+    private void AxisBulk_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is null)
+        {
+            return;
+        }
+        var window = new AxisBulkWindow(_session) { Owner = this };
+        window.ShowDialog();
+        // Recorded as one undo step (nothing is recorded when nothing changed).
+        _pendingEdit = window.Applied.Count > 0 ? $"Changed {window.Applied.Count} axes everywhere" : "Axis change";
+        ShowMap(_selectedMap);
+        OnMapEdited();
+        if (window.Applied.Count > 0)
+        {
+            LinkedInfo.Text = "Axes: " + string.Join(" ", window.Applied);
+        }
+    }
 }

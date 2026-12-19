@@ -73,6 +73,10 @@ public static class AxisEditor
         return Set(session, table.Data, table.Math, values, reinterpolate, table);
     }
 
+    /// <summary>Sets a stored axis (by its data) to new values; every map that reads it follows.</summary>
+    public static AxisEditResult SetStored(TuneSession session, EmbeddedData data, Expression math, IReadOnlyList<double> values, bool reinterpolate) =>
+        Set(session, data, math, values, reinterpolate);
+
     private static AxisEditResult Set(TuneSession session, EmbeddedData data, Expression math, IReadOnlyList<double> values, bool reinterpolate, XdfTable? asTable = null)
     {
         var count = asTable is null ? data.Columns : asTable.Rows * asTable.Columns;

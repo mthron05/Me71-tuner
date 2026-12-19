@@ -122,6 +122,12 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     range you typed are untouched. Preview shows every cell first; each apply is one undo step. The app never picks
     a target for you.
 
+18. **Rpm / load axes everywhere** (Tools menu or panel): raise the rpm or load range of every map at once. All
+    stored rpm or load axes are listed with the maps that read them; breakpoints above "From" are spread so the top
+    lands on your new maximum, and every map is re-interpolated (values above the old top hold the old top value
+    until you tune them). Stock load axes are 8-bit and stop at 191.25%; only KFZW/KFZW2 with the 16-bit load axis
+    patch (and a few 16-bit axes) go higher, and those that can't are listed with the reason.
+
 16. **Projects** (Projects menu): a project remembers the base file, XDF, every edit (stored like a profile, the base
     file is never changed), the car setup, the map you were on, loaded logs and tool settings. It saves itself a
     couple of seconds after each change and when the app closes, and the last project reopens at startup. Projects
