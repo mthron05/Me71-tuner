@@ -170,6 +170,8 @@ public partial class MainWindow
             _ethanolPercent = project.EthanolPercent;
             _lastSavedPath = project.LastSavedPath is { } saved && File.Exists(saved) ? saved : null;
             AfterPatchChange();
+            _history?.Reset(_session!.Working);
+            UpdateEditCommands();
             ShowMap(project.SelectedMap is { } m && _session!.TryGetTable(m, out _) ? m : null);
             if (warnings.Count > 0)
             {

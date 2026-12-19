@@ -16,6 +16,41 @@
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
+            <MenuItem Header="_Edit">
+                <MenuItem x:Name="UndoMenu" Header="_Undo" Click="Undo_Click" InputGestureText="Ctrl+Z" IsEnabled="{Binding IsEnabled, ElementName=UndoButton}" />
+                <MenuItem x:Name="RedoMenu" Header="_Redo" Click="Redo_Click" InputGestureText="Ctrl+Y" IsEnabled="{Binding IsEnabled, ElementName=RedoButton}" />
+                <Separator />
+                <MenuItem Header="_Copy cells (for Excel)" Click="CopyCells_Click" InputGestureText="Ctrl+C" IsEnabled="{Binding IsEnabled, ElementName=CopyButton}" />
+                <MenuItem Header="_Paste cells" Click="PasteCells_Click" InputGestureText="Ctrl+V" IsEnabled="{Binding IsEnabled, ElementName=PasteButton}" />
+                <Separator />
+                <MenuItem Header="_Set selected cells to..." Click="SetCells_Click" IsEnabled="{Binding IsEnabled, ElementName=SetCellsButton}" />
+                <MenuItem Header="_Add to selected cells..." Click="AddCells_Click" IsEnabled="{Binding IsEnabled, ElementName=AddCellsButton}" />
+                <MenuItem Header="Change selected cells by _%..." Click="PercentCells_Click" IsEnabled="{Binding IsEnabled, ElementName=PercentCellsButton}" />
+                <MenuItem Header="Interpolate along _rows" Click="InterpRows_Click" IsEnabled="{Binding IsEnabled, ElementName=InterpRowsButton}" />
+                <MenuItem Header="Interpolate along _columns" Click="InterpCols_Click" IsEnabled="{Binding IsEnabled, ElementName=InterpColsButton}" />
+                <MenuItem Header="Interpolate the _block (from its corners)" Click="Interp2d_Click" IsEnabled="{Binding IsEnabled, ElementName=Interp2dButton}" />
+                <MenuItem Header="S_mooth selected cells..." Click="Smooth_Click" IsEnabled="{Binding IsEnabled, ElementName=SmoothButton}" />
+                <Separator />
+                <MenuItem Header="Select whole r_ows" Click="SelectRows_Click" />
+                <MenuItem Header="Select whole colu_mns" Click="SelectColumns_Click" />
+                <Separator />
+                <MenuItem Header="_Export this map to CSV..." Click="ExportMap_Click" />
+                <MenuItem Header="Export all _changed maps to CSV..." Click="ExportChanged_Click" />
+            </MenuItem>
+            <MenuItem Header="_Compare" SubmenuOpened="CompareMenu_SubmenuOpened">
+                <MenuItem Header="_Load compare file(s)... (up to 4)" Click="LoadCompare_Click" />
+                <MenuItem x:Name="CompareFilesMenu" Header="Compare _with">
+                    <MenuItem Header="(none loaded)" IsEnabled="False" />
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="_Edit my file" Tag="0" Click="CompareViewMenu_Click" />
+                <MenuItem Header="Show the _difference (mine minus compare)" Tag="1" Click="CompareViewMenu_Click" />
+                <MenuItem Header="Show the compare file's _values" Tag="2" Click="CompareViewMenu_Click" />
+                <Separator />
+                <MenuItem Header="_Copy selected cells from the compare file" Click="CopyFromCompare_Click" />
+                <MenuItem Header="List _maps that differ..." Click="CompareDifferences_Click" />
+                <MenuItem Header="C_lear compare files" Click="ClearCompare_Click" />
+            </MenuItem>
             <MenuItem Header="_Projects" SubmenuOpened="ProjectsMenu_SubmenuOpened">
                 <MenuItem Header="_New project from the open file..." Click="NewProject_Click" />
                 <MenuItem Header="_Open project..." Click="OpenProject_Click" />
@@ -35,6 +70,9 @@
             <MenuItem Header="_Logging">
                 <MenuItem Header="_Logs and suggestions..." Click="Logs_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
                 <MenuItem Header="_PID helper..." Click="Pid_Click" IsEnabled="{Binding IsEnabled, ElementName=PidButton}" />
+                <Separator />
+                <MenuItem Header="Show logged data on _maps..." Click="TraceLogs_Click" />
+                <MenuItem Header="_Clear logged data from maps" Click="ClearTrace_Click" />
             </MenuItem>
             <MenuItem Header="_Tools">
                 <MenuItem Header="{Binding Content, ElementName=LaunchButton}" Click="Launch_Click" IsEnabled="{Binding IsEnabled, ElementName=LaunchButton}" />
@@ -223,7 +261,37 @@
                         <RowDefinition x:Name="GraphSplitterRow" Height="6" />
                         <RowDefinition x:Name="GraphRow" Height="*" />
                     </Grid.RowDefinitions>
-                    <DataGrid x:Name="MapGrid" Grid.Row="0" SelectedCellsChanged="MapGrid_SelectedCellsChanged" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                    <DockPanel Grid.Row="0">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <WrapPanel.Resources>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Padding" Value="8,2" />
+                                <Setter Property="Margin" Value="0,0,4,0" />
+                            </Style>
+                        </WrapPanel.Resources>
+                        <Button x:Name="UndoButton" Content="Undo" Click="Undo_Click" IsEnabled="False" />
+                        <Button x:Name="RedoButton" Content="Redo" Click="Redo_Click" IsEnabled="False" Margin="0,0,12,0" />
+                        <Button x:Name="SetCellsButton" Content="Set =" Click="SetCells_Click" IsEnabled="False" ToolTip="Set the selected cells to one value" />
+                        <Button x:Name="AddCellsButton" Content="+ / -" Click="AddCells_Click" IsEnabled="False" ToolTip="Add to (or subtract from) the selected cells" />
+                        <Button x:Name="PercentCellsButton" Content="%" Click="PercentCells_Click" IsEnabled="False" ToolTip="Change the selected cells by a percentage" />
+                        <Button x:Name="InterpRowsButton" Content="Interp ↔" Click="InterpRows_Click" IsEnabled="False" ToolTip="Interpolate each row between the first and last selected column (uses the axis breakpoints)" />
+                        <Button x:Name="InterpColsButton" Content="Interp ↕" Click="InterpCols_Click" IsEnabled="False" ToolTip="Interpolate each column between the first and last selected row" />
+                        <Button x:Name="Interp2dButton" Content="Interp block" Click="Interp2d_Click" IsEnabled="False" ToolTip="Fill the selected block from its four corners (bilinear)" />
+                        <Button x:Name="SmoothButton" Content="Smooth" Click="Smooth_Click" IsEnabled="False" ToolTip="Blend the selected cells toward their neighbours" />
+                        <Button Content="Rows" Click="SelectRows_Click" ToolTip="Extend the selection to whole rows (then use % to scale a row)" />
+                        <Button Content="Columns" Click="SelectColumns_Click" Margin="0,0,12,0" ToolTip="Extend the selection to whole columns" />
+                        <Button x:Name="CopyButton" Content="Copy" Click="CopyCells_Click" IsEnabled="False" ToolTip="Copy the selected cells as tab-separated values for Excel (Ctrl+C)" />
+                        <Button x:Name="PasteButton" Content="Paste" Click="PasteCells_Click" IsEnabled="False" Margin="0,0,12,0" ToolTip="Paste a block from Excel at the selected cell (Ctrl+V)" />
+                        <ComboBox x:Name="CompareViewCombo" Width="150" SelectedIndex="0" IsEnabled="False" SelectionChanged="CompareView_Changed" Margin="0,0,4,0"
+                                  ToolTip="With a compare file loaded (Compare menu): edit your file, or show the difference or the other file's values">
+                            <ComboBoxItem Content="Edit my file" />
+                            <ComboBoxItem Content="Difference" />
+                            <ComboBoxItem Content="Compare values" />
+                        </ComboBox>
+                        <ComboBox x:Name="OverlayCombo" Width="150" SelectionChanged="Overlay_Changed"
+                                  ToolTip="Draw another map of the same size over this one on the graph" />
+                    </WrapPanel>
+                    <DataGrid x:Name="MapGrid" PreviewKeyDown="MapGrid_PreviewKeyDown" SelectedCellsChanged="MapGrid_SelectedCellsChanged" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
                               CanUserSortColumns="False" CanUserReorderColumns="False" SelectionUnit="Cell" HeadersVisibility="All"
                               RowHeaderWidth="90" FontFamily="Consolas" EnableColumnVirtualization="True" EnableRowVirtualization="True">
                         <DataGrid.RowHeaderTemplate>
@@ -232,6 +300,7 @@
                             </DataTemplate>
                         </DataGrid.RowHeaderTemplate>
                     </DataGrid>
+                    </DockPanel>
                     <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" />
                     <Border x:Name="GraphPanel" Grid.Row="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
                         <local:MapGraph x:Name="Graph" />

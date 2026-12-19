@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 namespace Me71Tuner.App;
 
 /// <summary>One editable cell. Writes go through the session so values are rounded to what the ECU can store.</summary>
-public sealed class MapCell(double initial, double stock, Func<double, double> write, Func<double, System.Windows.Media.Brush?>? heat = null) : INotifyPropertyChanged
+public sealed class MapCell(double initial, double stock, Func<double, double> write, Func<double, System.Windows.Media.Brush?>? heat = null, string? trace = null) : INotifyPropertyChanged
 {
     private double _value = initial;
 
@@ -42,7 +42,10 @@ public sealed class MapCell(double initial, double stock, Func<double, double> w
     /// <summary>Cell background colored by value (low blue to high red), like a heat map.</summary>
     public System.Windows.Media.Brush? Heat => heat?.Invoke(_value);
 
-    public string ToolTip => "Stock: " + Stock.ToString("0.#####", CultureInfo.CurrentCulture);
+    public string ToolTip => "Stock: " + Stock.ToString("0.#####", CultureInfo.CurrentCulture) + (trace is null ? "" : "\n" + trace);
+
+    /// <summary>Logged samples landed in this cell (see Logging > Show logged data on maps).</summary>
+    public bool HasTrace => trace is not null;
 
     private void OnChanged([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

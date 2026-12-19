@@ -76,6 +76,30 @@ public sealed class MapGraph : FrameworkElement
     private Point? _dragFrom;
     private (int Row, int Col, Point At)? _hover;
     private List<(int Row, int Col, Point At)> _hitPoints = [];
+    private double[,]? _overlay;
+    private string _overlayLabel = "";
+    private int[,]? _trace;
+    private (int Row, int Col)? _dragging;
+    private Rect _plot;
+    private (double Min, double Max) _plotRange;
+
+    /// <summary>Called when a point is dragged to a new value on a line graph (row, column, value).</summary>
+    public Action<int, int, double>? PointDragged { get; set; }
+
+    /// <summary>A second set of values drawn dashed over the map (another map or a compare file), or null.</summary>
+    public void SetOverlay(double[,]? values, string label)
+    {
+        _overlay = values is not null && _values is not null && values.GetLength(0) == Rows && values.GetLength(1) == Cols ? values : null;
+        _overlayLabel = label;
+        InvalidateVisual();
+    }
+
+    /// <summary>Logged samples per cell, drawn as circles sized by count, or null.</summary>
+    public void SetTrace(int[,]? hits)
+    {
+        _trace = hits is not null && _values is not null && hits.GetLength(0) == Rows && hits.GetLength(1) == Cols ? hits : null;
+        InvalidateVisual();
+    }
 
     public MapGraphMode Mode { get; set; } = MapGraphMode.Surface;
 
@@ -98,6 +122,9 @@ public sealed class MapGraph : FrameworkElement
         _yUnits = yUnits;
         _marked = [];
         _hover = null;
+        _overlay = null;
+        _trace = null;
+        _dragging = null;
         InvalidateVisual();
     }
 
@@ -105,6 +132,8 @@ public sealed class MapGraph : FrameworkElement
     {
         _values = null;
         _stock = null;
+        _overlay = null;
+        _trace = null;
         InvalidateVisual();
     }
 
@@ -139,12 +168,26 @@ public sealed class MapGraph : FrameworkElement
             InvalidateVisual();
             return;
         }
-        _dragFrom = e.GetPosition(this);
+        var at = e.GetPosition(this);
+        if ((IsCurve || Mode == MapGraphMode.Lines) && PointDragged is not null && _hover is { } hv && (hv.At - at).Length < 14)
+        {
+            _dragging = (hv.Row, hv.Col);
+            CaptureMouse();
+            return;
+        }
+        _dragFrom = at;
         CaptureMouse();
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
+        if (_dragging is { } d && _values is not null)
+        {
+            _dragging = null;
+            ReleaseMouseCapture();
+            PointDragged?.Invoke(d.Row, d.Col, _values[d.Row, d.Col]);
+            return;
+        }
         _dragFrom = null;
         ReleaseMouseCapture();
     }
@@ -152,6 +195,14 @@ public sealed class MapGraph : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         var p = e.GetPosition(this);
+        if (_dragging is { } drag && _values is not null && _plot.Height > 0)
+        {
+            var (min, max) = _plotRange;
+            var y = Math.Clamp(p.Y, _plot.Top, _plot.Bottom);
+            _values[drag.Row, drag.Col] = min + ((_plot.Bottom - y) / _plot.Height * (max - min));
+            InvalidateVisual();
+            return;
+        }
         if (_dragFrom is { } from && !(IsCurve || Mode == MapGraphMode.Lines))
         {
             _yaw += (p.X - from.X) * 0.5;
@@ -226,7 +277,9 @@ public sealed class MapGraph : FrameworkElement
         double AxisValue(int i) => axis.Count > i && !double.IsNaN(axis[i]) ? axis[i] : i;
         double Value(double[,] m, int line, int i) => alongColumns ? m[line, i] : m[i, line];
 
-        var (min, max) = Range(includeStock: true);
+        var (min, max) = _dragging is not null ? _plotRange : Range(includeStock: true);
+        _plot = plot;
+        _plotRange = (min, max);
         var a0 = Enumerable.Range(0, count).Min(AxisValue);
         var a1 = Enumerable.Range(0, count).Max(AxisValue);
         if (a1 <= a0)
@@ -254,6 +307,30 @@ public sealed class MapGraph : FrameworkElement
         Text(dc, $"{_title}   {_units}   vs {axisUnits}", plot.Left, 6, ChartColors.Text, 12);
 
         var stockPen = new Pen(ChartColors.Stock, 1.2) { DashStyle = DashStyles.Dash };
+        if (_overlay is { } overlay)
+        {
+            var overlayPen = new Pen(ChartColors.Highlight, 1.4) { DashStyle = DashStyles.DashDot };
+            for (var line = 0; line < lines; line++)
+            {
+                DrawPolyline(dc, overlayPen, Enumerable.Range(0, count).Select(i => P(i, Value(overlay, line, i))));
+            }
+        }
+        if (_trace is { } trace)
+        {
+            var maxHits = Math.Max(1, trace.Cast<int>().Max());
+            for (var line = 0; line < lines; line++)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    var (r, c) = alongColumns ? (line, i) : (i, line);
+                    if (trace[r, c] > 0)
+                    {
+                        var radius = 3 + (9 * Math.Sqrt((double)trace[r, c] / maxHits));
+                        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(70, 0xFF, 0xFF, 0xFF)), new Pen(ChartColors.Text, 0.8), P(i, _values![r, c]), radius, radius);
+                    }
+                }
+            }
+        }
         for (var line = 0; line < lines; line++)
         {
             var color = lines == 1 ? ((SolidColorBrush)ChartColors.Accent).Color : ChartColors.Heat(lines == 1 ? 0.5 : (double)line / (lines - 1));
@@ -288,13 +365,30 @@ public sealed class MapGraph : FrameworkElement
         }
         else
         {
-            Text(dc, "dashed = stock", plot.Right - 90, 6, ChartColors.Subtle, 11);
+            Text(dc, "dashed = stock" + (PointDragged is not null ? ", drag a point to change it" : ""), plot.Right - 230, 6, ChartColors.Subtle, 11);
+        }
+        if (_overlay is not null)
+        {
+            Text(dc, "dash-dot (yellow) = " + _overlayLabel, plot.Left + 4, plot.Top + 4, ChartColors.Highlight, 11);
+        }
+        if (_trace is not null)
+        {
+            Text(dc, "circles = logged samples", plot.Left + 4, plot.Top + 20, ChartColors.Text, 11);
         }
     }
 
     private void DrawSurface(DrawingContext dc, double w, double h)
     {
         var (min, max) = Range(includeStock: false);
+        if (_overlay is { } ov)
+        {
+            var o = ov.Cast<double>().Where(v => !double.IsNaN(v)).ToList();
+            if (o.Count > 0)
+            {
+                min = Math.Min(min, o.Min());
+                max = Math.Max(max, o.Max());
+            }
+        }
         var yaw = _yaw * Math.PI / 180;
         var pitch = _pitch * Math.PI / 180;
         var scale = Math.Min(w, h - 30) * 0.42;
@@ -366,12 +460,38 @@ public sealed class MapGraph : FrameworkElement
             g.Freeze();
             dc.DrawGeometry(new SolidColorBrush(ChartColors.Heat(q.T, 235)), q.Marked ? markedPen : edge, g);
         }
+        if (_overlay is { } overlay)
+        {
+            var overlayPen = new Pen(ChartColors.Highlight, 1.1);
+            for (var r = 0; r < Rows; r++)
+            {
+                for (var c = 0; c < Cols; c++)
+                {
+                    var p = Project(Nx(c), Ny(r), Nz(overlay[r, c])).P;
+                    if (c + 1 < Cols)
+                    {
+                        dc.DrawLine(overlayPen, p, Project(Nx(c + 1), Ny(r), Nz(overlay[r, c + 1])).P);
+                    }
+                    if (r + 1 < Rows)
+                    {
+                        dc.DrawLine(overlayPen, p, Project(Nx(c), Ny(r + 1), Nz(overlay[r + 1, c])).P);
+                    }
+                }
+            }
+            Text(dc, "yellow wireframe = " + _overlayLabel, 10, 40, ChartColors.Highlight, 10);
+        }
+        var maxTrace = _trace is null ? 1 : Math.Max(1, _trace.Cast<int>().Max());
         for (var r = 0; r < Rows; r++)
         {
             for (var c = 0; c < Cols; c++)
             {
                 var p = Project(Nx(c), Ny(r), Nz(_values![r, c])).P;
                 _hitPoints.Add((r, c, p));
+                if (_trace is { } trace && trace[r, c] > 0)
+                {
+                    var radius = 2.5 + (8 * Math.Sqrt((double)trace[r, c] / maxTrace));
+                    dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(90, 0xFF, 0xFF, 0xFF)), new Pen(ChartColors.Text, 0.8), p, radius, radius);
+                }
                 if (_marked.Contains((r, c)))
                 {
                     dc.DrawEllipse(ChartColors.Highlight, null, p, 4, 4);
@@ -396,7 +516,8 @@ public sealed class MapGraph : FrameworkElement
 
     private (double Min, double Max) Range(bool includeStock)
     {
-        var all = _values!.Cast<double>().Concat(includeStock ? _stock!.Cast<double>() : Enumerable.Empty<double>()).Where(v => !double.IsNaN(v)).ToList();
+        var all = _values!.Cast<double>().Concat(includeStock ? _stock!.Cast<double>() : Enumerable.Empty<double>())
+            .Concat(includeStock && _overlay is not null ? _overlay.Cast<double>() : Enumerable.Empty<double>()).Where(v => !double.IsNaN(v)).ToList();
         var min = all.Count == 0 ? 0 : all.Min();
         var max = all.Count == 0 ? 1 : all.Max();
         if (max - min < 1e-9)

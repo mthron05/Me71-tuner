@@ -126,6 +126,7 @@ public partial class MainWindow : Window
         }
 
         _session = session;
+        _history = null;
         _selectedMap = null;
         _lastSavedPath = null;
         var missing = session.Maps.Count(m => !m.IsAvailable && m.Map.RequiredPatch == PatchKind.None);
@@ -136,6 +137,7 @@ public partial class MainWindow : Window
         RefreshFindings();
         UpdateChecksumStatus();
         UpdateToolButtons();
+        ResetEditingState();
         return true;
     }
 
@@ -300,6 +302,11 @@ public partial class MainWindow : Window
         base.OnKeyDown(e);
         if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control)
         {
+            return;
+        }
+        if (HandleEditKeys(e))
+        {
+            e.Handled = true;
             return;
         }
         if (e.Key == System.Windows.Input.Key.O)
@@ -746,6 +753,7 @@ public partial class MainWindow : Window
 
     private void AfterPatchChange()
     {
+        RecordHistory();
         BuildTree();
         RefreshFindings();
         UpdateToolButtons();
@@ -875,6 +883,7 @@ public partial class MainWindow : Window
             LinkedInfo.Text = "";
         }
         _selectedMap = name;
+        UpdateEditCommands();
         MapGrid.Columns.Clear();
         MapGrid.ItemsSource = null;
         RevertButton.IsEnabled = false;
@@ -940,12 +949,40 @@ public partial class MainWindow : Window
         }
 
         var session = _session;
-        var heatValues = working.Cast<double>().Concat(stock.Cast<double>()).Where(v => !double.IsNaN(v)).ToList();
+        var compareValues = ActiveCompare?.Read(session, name);
+        var viewOnly = compareValues is not null && _compareView != CompareView.Edit;
+        var display = working;
+        if (viewOnly)
+        {
+            display = new double[table.Rows, table.Columns];
+            for (var r = 0; r < table.Rows; r++)
+            {
+                for (var c = 0; c < table.Columns; c++)
+                {
+                    display[r, c] = _compareView == CompareView.Difference ? working[r, c] - compareValues![r, c] : compareValues![r, c];
+                }
+            }
+        }
+        var heatValues = (viewOnly ? display.Cast<double>() : working.Cast<double>().Concat(stock.Cast<double>())).Where(v => !double.IsNaN(v)).ToList();
         var heatMin = heatValues.Count > 0 ? heatValues.Min() : 0;
         var heatMax = heatValues.Count > 0 ? heatValues.Max() : 1;
         var heatOn = HeatColors.IsChecked == true && table.Rows * table.Columns > 1;
+        var diverging = viewOnly && _compareView == CompareView.Difference;
         Brush? Heat(double v)
         {
+            if (diverging)
+            {
+                // Difference view: red where your file is higher, blue where it's lower, nothing where equal.
+                var span = Math.Max(Math.Abs(heatMin), Math.Abs(heatMax));
+                if (Math.Abs(v) < 1e-9 || span < 1e-12)
+                {
+                    return null;
+                }
+                var strength = (byte)(40 + (110 * Math.Min(1, Math.Abs(v) / span)));
+                var d = new SolidColorBrush(v > 0 ? Color.FromArgb(strength, 0xE0, 0x4B, 0x3A) : Color.FromArgb(strength, 0x2B, 0x5C, 0xD6));
+                d.Freeze();
+                return d;
+            }
             if (!heatOn)
             {
                 return null;
@@ -956,9 +993,23 @@ public partial class MainWindow : Window
             return brush;
         }
         _gridTransposed = transpose;
+        MapGrid.IsReadOnly = viewOnly;
         Graph.Show(name, (double[,])working.Clone(), stock, x, y, Unit(table.Units), Unit(xUnits), Unit(yUnits));
-        MapCell Cell(int r, int c) => new(working[r, c], stock[r, c], v =>
+        Graph.PointDragged = viewOnly ? null : (r, c, v) => GraphPointDragged(name, r, c, v);
+        ShowGraphExtras(name, table, compareValues);
+        if (compareValues is not null)
         {
+            MapTitle.Text = name + (viewOnly
+                ? (_compareView == CompareView.Difference ? $"   (yours minus {ActiveCompare!.Name}, read-only)" : $"   ({ActiveCompare!.Name}, read-only)")
+                : $"   (comparing with {ActiveCompare!.Name})");
+        }
+        var trace = TraceFor(name);
+        MapCell Cell(int r, int c) => viewOnly
+            ? new(display[r, c], display[r, c], _ => display[r, c], Heat)
+            : CellFor(r, c);
+        MapCell CellFor(int r, int c) => new(working[r, c], stock[r, c], v =>
+        {
+            _pendingEdit = $"{name} cell";
             var old = session.ReadWorking(name)[r, c];
             if (axisUsers.Count > 0)
             {
@@ -984,7 +1035,7 @@ public partial class MainWindow : Window
             var stored = session.SetValue(name, r, c, v);
             ApplyLinked(name, [(r, c, stored - old)]);
             return stored;
-        }, Heat);
+        }, Heat, trace is null ? null : TraceText(trace, r, c));
 
         var rows = new List<MapRow>();
         int displayColumns;
@@ -1046,6 +1097,10 @@ public partial class MainWindow : Window
         trigger.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(1)));
         trigger.Setters.Add(new Setter(FontWeightProperty, FontWeights.Bold));
         trigger.Setters.Add(new Setter(ForegroundProperty, FindResource("ChangedCellText")));
+        var traced = new DataTrigger { Binding = new Binding($"Cells[{column}].HasTrace"), Value = true };
+        traced.Setters.Add(new Setter(BorderBrushProperty, FindResource("AccentBrush")));
+        traced.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(0, 0, 0, 2)));
+        style.Triggers.Add(traced);
         style.Triggers.Add(trigger);
         return style;
     }
@@ -1073,6 +1128,7 @@ public partial class MainWindow : Window
 
     private void OnMapEdited()
     {
+        RecordHistory();
         RefreshGraph();
         RefreshTreeLabels();
         RefreshFindings();
@@ -1213,23 +1269,77 @@ public partial class MainWindow : Window
 
     private void Acknowledge_Changed(object sender, RoutedEventArgs e) => UpdateSaveButton();
 
-    private void UpdateSaveButton() =>
-        SaveButton.IsEnabled = _session is not null
-            && _stockChecksumsVerified
-            && (_session.Changes().Count > 0 || _session.PatchesAddedThisSession)
-            && SafetyChecker.CanSave(_findings, AcknowledgeWarnings.IsChecked == true);
+    /// <summary>Everything stopping a save right now, in plain words (empty when the file can be saved).</summary>
+    private List<string> SaveBlockers()
+    {
+        var blockers = new List<string>();
+        if (_session is null)
+        {
+            blockers.Add("Open a file first.");
+            return blockers;
+        }
+        if (Me7Sum() is null)
+        {
+            blockers.Add("The checksum tool (tools\\me7sum.exe) is missing. Unzip the whole download, keeping the tools folder next to Kennfeld.exe, or set ME7Sum's location in Settings.");
+        }
+        if (_session.Changes().Count == 0 && !_session.PatchesAddedThisSession && _session.ChangedAxes().Count == 0)
+        {
+            blockers.Add("Nothing has changed from the file you opened yet. (A cell you're still typing in is stored when you press Enter or click another cell.)");
+        }
+        var errors = _findings.Where(f => f.Severity == Severity.Error).ToList();
+        foreach (var error in errors)
+        {
+            blockers.Add($"Safety check error in {error.Map}: {error.Message}");
+        }
+        if (errors.Count == 0 && _findings.Count > 0 && AcknowledgeWarnings.IsChecked != true)
+        {
+            blockers.Add($"There {(_findings.Count == 1 ? "is 1 safety warning" : $"are {_findings.Count} safety warnings")}. Read them under Safety checks, then tick \"I've read the warnings and will check logs\".");
+        }
+        return blockers;
+    }
+
+    private void UpdateSaveButton()
+    {
+        // The button stays clickable whenever a file is open, so a click can say what's stopping the save.
+        SaveButton.IsEnabled = _session is not null;
+        var blockers = SaveBlockers();
+        SaveButton.ToolTip = blockers.Count == 0
+            ? "Check safety, correct and verify checksums, then save as a new file"
+            : "Can't save yet:\n- " + string.Join("\n- ", blockers);
+        SaveButton.Opacity = blockers.Count == 0 ? 1 : 0.75;
+    }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (_session is null || Me7Sum() is not { } tool)
+        if (_session is null)
         {
             return;
         }
-        // Re-run the checks at the moment of saving, in case anything changed since the list was drawn.
+        // Commit a cell that's still being typed in, then re-run the checks at the moment of saving.
+        MapGrid.CommitEdit(DataGridEditingUnit.Row, exitEditingMode: true);
         RefreshFindings();
-        if (!SafetyChecker.CanSave(_findings, AcknowledgeWarnings.IsChecked == true))
+        if (SaveBlockers() is { Count: > 0 } blockers)
+        {
+            MessageBox.Show(this, "The file can't be saved yet:\n\n- " + string.Join("\n\n- ", blockers), "Save tuned file",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (Me7Sum() is not { } tool)
         {
             return;
+        }
+        if (!_stockChecksumsVerified)
+        {
+            // The base file wasn't checked when it opened (for example ME7Sum was missing then): check it now.
+            var check = await ChecksumGate.VerifyStockAsync(tool, _session.StockPath);
+            if (!check.Ok && MessageBox.Show(this,
+                    "The file you opened doesn't pass its checksums. Saving corrects them. Continue?\n\n" + check.Output,
+                    "Checksums", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+            _stockChecksumsVerified = true;
+            UpdateChecksumStatus();
         }
 
         var stockName = Path.GetFileNameWithoutExtension(_session.StockPath);
@@ -1354,10 +1464,10 @@ public partial class MainWindow : Window
     private void UpdateChecksumStatus()
     {
         ChecksumStatus.Text = Me7Sum() is null
-            ? "Checksum tool missing (tools\\me7sum.exe): saving is disabled. Re-extract the whole zip, or set ME7Sum's location."
+            ? "Checksum tool missing (tools\\me7sum.exe): saving needs it. Re-extract the whole zip, or set ME7Sum's location."
             : _session is null
                 ? (File.Exists(BundledMe7SumPath) ? "Checksums: built-in ME7Sum ready." : "ME7Sum ready.")
-                : _stockChecksumsVerified ? "Base file checked." : "Stock checksums not checked yet: re-open the file.";
+                : _stockChecksumsVerified ? "Base file checked." : "Base file checksums are checked when you save.";
     }
 
     private static string Axis(IReadOnlyList<double> axis, int index) =>

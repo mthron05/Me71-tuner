@@ -121,6 +121,18 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     dashed), two-axis maps as a 3D surface you rotate by dragging or as one line per row. Cells picked in the table
     are marked on the graph; hover a point to read it.
 
+18. **Map editing tools** (Edit and Compare menus, toolbar above the table), modelled on TunerPro: select cells and
+    set, add, change by %, interpolate along rows, columns or the whole block (using the axis breakpoints), or smooth
+    them; extend a selection to whole rows or columns; undo/redo every change (Ctrl+Z / Ctrl+Y), with each step written
+    to a change log next to the project; copy cells to Excel and paste blocks back (Ctrl+C / Ctrl+V); load up to four
+    compare files read with your XDF and show the difference or their values (Ctrl+1-4), copy cells across and list
+    the maps that differ; show logged data on maps (samples per cell, optional average of a logged value);
+    drag points on line graphs; overlay another map of the same size on the graph; export a map or all changed maps
+    to CSV.
+
+19. **Saving**: the Save button explains what is stopping a save (unacknowledged safety warnings, a missing
+    checksum tool, nothing changed yet, or a blocking safety error) instead of staying greyed out.
+
 ## Layout
 
 - **Menu bar**: File (open, save, profiles), ECU (flash), Logging (logs, PID helper), Tools (2-step, throttle

@@ -24,29 +24,7 @@ public partial class MainWindow
         }
     }
 
-    private void MapGrid_SelectedCellsChanged(object sender, SelectedCellsChangedEventArgs e)
-    {
-        if (MapGrid.ItemsSource is not IList<MapRow> rows)
-        {
-            return;
-        }
-        var marked = new List<(int Row, int Col)>();
-        foreach (var cell in MapGrid.SelectedCells)
-        {
-            if (cell.Item is not MapRow row || cell.Column is null)
-            {
-                continue;
-            }
-            var rowIndex = rows.IndexOf(row);
-            var colIndex = cell.Column.DisplayIndex;
-            if (rowIndex < 0 || colIndex < 0)
-            {
-                continue;
-            }
-            marked.Add(_gridTransposed ? (0, rowIndex) : (rowIndex, colIndex));
-        }
-        Graph.Mark(marked);
-    }
+    private void MapGrid_SelectedCellsChanged(object sender, SelectedCellsChangedEventArgs e) => Graph.Mark(SelectedMapCells());
 
     private void GraphMode_Changed(object sender, SelectionChangedEventArgs e)
     {
