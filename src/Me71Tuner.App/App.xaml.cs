@@ -43,7 +43,46 @@ public partial class App : Application
             return;
         }
         base.OnStartup(e);
+        // Any error nobody caught: log it, tell the user, and keep the app (and the open tune) running.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            var log = LogError(args.Exception);
+            MessageBox.Show(
+                "Something went wrong, but your work is still open:\n\n" + args.Exception.Message
+                + (log is null ? "" : $"\n\nDetails were saved to {log}."),
+                ProductName, MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+            {
+                LogError(ex);
+            }
+        };
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            LogError(args.Exception);
+            args.SetObserved();
+        };
         new MainWindow().Show();
+    }
+
+    /// <summary>Appends an error to %AppData%\ME7 Workshop\errors.log. Returns the log path, or null if it couldn't be written.</summary>
+    private static string? LogError(Exception ex)
+    {
+        try
+        {
+            var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppSettings.FolderName);
+            System.IO.Directory.CreateDirectory(dir);
+            var path = System.IO.Path.Combine(dir, "errors.log");
+            System.IO.File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            return path;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static void OnWindowLoaded(object sender, RoutedEventArgs e)

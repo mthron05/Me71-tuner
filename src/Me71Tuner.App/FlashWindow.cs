@@ -183,11 +183,18 @@ public sealed class FlashWindow : Window
         if (_me7Sum() is { } tool)
         {
             Append("Checking the file's checksums with ME7Sum...");
-            var check = await ChecksumGate.VerifyStockAsync(tool, path);
-            Append(check.Ok ? "Checksums OK." : $"ME7Sum found {check.ErrorsFound} checksum error(s).");
-            if (!check.Ok)
+            try
             {
-                warnings.Add($"ME7Sum found {check.ErrorsFound} checksum error(s). An ECU with bad checksums won't start the car.");
+                var check = await ChecksumGate.VerifyStockAsync(tool, path);
+                Append(check.Ok ? "Checksums OK." : $"ME7Sum found {check.ErrorsFound} checksum error(s).");
+                if (!check.Ok)
+                {
+                    warnings.Add($"ME7Sum found {check.ErrorsFound} checksum error(s). An ECU with bad checksums won't start the car.");
+                }
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                warnings.Add("ME7Sum couldn't check the file (" + ex.Message + "), so its checksums weren't checked.");
             }
         }
         else
@@ -254,7 +261,7 @@ public sealed class FlashWindow : Window
         {
             result = await EcuFlash.RunAsync(exe, args, line => Dispatcher.BeginInvoke(() => OnLine(line)));
             Append(result.Succeeded ? $"--- {what}: done ---" : $"--- {what} FAILED (exit code {result.ExitCode}) ---");
-            if (what == "Read ECU info" && EcuFlash.FindPartNumber(result.Output) is { } part)
+            if (what.StartsWith("Read ECU info", StringComparison.Ordinal) && EcuFlash.FindPartNumber(result.Output) is { } part)
             {
                 Append(part.StartsWith("8D0907551M", StringComparison.Ordinal) ? $"ECU part number {part}." : $"Note: ECU reports {part}, not 8D0907551M.");
             }

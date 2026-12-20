@@ -61,4 +61,24 @@ public class CarSetupTests
         Assert.True(HardwareDeletes.IsOn(session, HardwareDelete.EgtSensors));
         Assert.Equal(InjectorMath.Krkte(500, 3, 4), session.ReadWorking("KRKTE")[0, 0], 4);
     }
+
+    [Fact]
+    public void RefusesBeforeWritingWhenAPatchCannotInstall()
+    {
+        var bin = Environment.GetEnvironmentVariable("ME71_STOCK_BIN");
+        var xdf = Environment.GetEnvironmentVariable("ME71_TUNER_XDF");
+        if (!File.Exists(bin) || !File.Exists(xdf))
+        {
+            return;
+        }
+        var session = TuneSession.Open(bin!, XdfParser.Load(xdf!));
+        if (session.Pressure5120InstallProblem is null)
+        {
+            return;
+        }
+        var before = session.Working.Bytes.ToArray();
+        var setup = new CarSetup { LoadAxis16Bit = true, MapSensor = MapSensor.ThreeBar, InjectorFlowCcMin = 500, InjectorRatedBar = 3, FuelPressureBar = 4 };
+        Assert.Throws<InvalidOperationException>(() => CarSetupApplier.Apply(session, setup));
+        Assert.Equal(before, session.Working.Bytes.ToArray());
+    }
 }

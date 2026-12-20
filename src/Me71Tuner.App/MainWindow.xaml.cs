@@ -67,8 +67,9 @@ public partial class MainWindow : Window
         {
             session = TuneSession.Open(binPath, XdfParser.Load(xdfPath));
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or FormatException or System.Xml.XmlException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Any problem reading the image or the XDF (bad XML, odd math, missing file) is a "can't open", not a crash.
             MessageBox.Show(this, ex.Message, "Can't open this file", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
@@ -1425,7 +1426,16 @@ public partial class MainWindow : Window
         if (!_stockChecksumsVerified)
         {
             // The base file wasn't checked when it opened (for example ME7Sum was missing then): check it now.
-            var check = await ChecksumGate.VerifyStockAsync(tool, _session.StockPath);
+            ChecksumResult check;
+            try
+            {
+                check = await ChecksumGate.VerifyStockAsync(tool, _session.StockPath);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                MessageBox.Show(this, "ME7Sum couldn't run: " + ex.Message, "Not saved", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
             if (!check.Ok && MessageBox.Show(this,
                     "The file you opened doesn't pass its checksums. Saving corrects them. Continue?\n\n" + check.Output,
                     "Checksums", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
@@ -1473,7 +1483,7 @@ public partial class MainWindow : Window
                     changes += "\n  5120 pressure patch added (" + (_session.MapSensor == MapSensor.FourBar ? "4 bar" : "3 bar") + " sensor)";
                 }
                 MessageBox.Show(this,
-                    $"Saved {result.Path}\n\nChecksums corrected and verified by ME7Sum.\n\nChanged maps:\n{changes}\n\nNext: open NefMoto, read and keep a backup of your ECU first, then write this file.",
+                    $"Saved {result.Path}\n\nChecksums corrected and verified by ME7Sum.\n\nChanged maps:\n{changes}\n\nNext: Flash ECU on the toolbar (keep a read of your ECU as a backup), then write this file.",
                     "Tuned file saved", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
@@ -1494,6 +1504,8 @@ public partial class MainWindow : Window
 
     private void Flash_Click(object sender, RoutedEventArgs e)
     {
+        // The flasher needs the cable: let go of it if the live view has it.
+        StopLive(quiet: true);
         var window = new FlashWindow(_settings, _lastSavedPath, () => Me7Sum()) { Owner = this };
         window.ShowDialog();
     }

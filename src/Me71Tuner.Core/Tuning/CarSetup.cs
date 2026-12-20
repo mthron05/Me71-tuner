@@ -127,6 +127,16 @@ public static class CarSetupApplier
         {
             throw new ArgumentException(string.Join("\n", problems));
         }
+        // Check every patch the setup needs before anything is written, so a refusal never leaves half a setup.
+        if (setup.LoadAxis16Bit && !session.LoadAxisInstalled && session.LoadAxisInstallProblem is { } axisProblem)
+        {
+            throw new InvalidOperationException("16-bit load axis: " + axisProblem);
+        }
+        if (setup.MapSensor is MapSensor.ThreeBar or MapSensor.FourBar && !session.Pressure5120Installed
+            && session.Pressure5120InstallProblem is { } sensorProblem)
+        {
+            throw new InvalidOperationException("MAP sensor (5120 patch): " + sensorProblem);
+        }
         var notes = new List<string>();
 
         // Code patches first: they change what the other maps mean.
