@@ -79,7 +79,7 @@ public static class AxisBulk
             }
         }
         var u = units.Trim().ToLowerInvariant();
-        if (values[^1] >= 2000 && (u.Contains("rpm") || u.Contains("1/min") || u.Contains("u/min") || (u.Length == 0 && values[0] >= 300 && values[^1] >= 4000 && values[^1] <= 9000)))
+        if (values[^1] >= 2000 && (u.Contains("rpm") || u.Contains("1/min") || u.Contains("u/min") || u.Contains("upm") || (u.Length == 0 && values[0] >= 300 && values[^1] >= 4000 && values[^1] <= 9000)))
         {
             return AxisKind.Rpm;
         }
@@ -116,7 +116,7 @@ public static class AxisBulk
             {
                 plans.Add(new(axis, axis.Values,
                     $"it can store at most {axis.MaxStorable:0.##} {axis.Units}" + (axis.Kind == AxisKind.Load && axis.MaxStorable < 200
-                        ? " (an 8-bit load axis; only KFZW/KFZW2 have the 16-bit load axis patch)"
+                        ? " (an 8-bit load axis; only KFZW, KFZW2 and KFZWMS have the 16-bit load axis patch)"
                         : "")));
                 continue;
             }

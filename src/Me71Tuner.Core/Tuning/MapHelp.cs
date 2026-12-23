@@ -265,23 +265,18 @@ public static partial class MapHelp
 
     /// <summary>The usual order of work, shown in Help.</summary>
     public const string GettingStarted =
-        "1. Open your stock file and its XDF (File > Open, or Ctrl+O). The app checks the stock checksums.\n" +
-        "2. Enter your car's modifications on the Car setup page (injectors, MAF, MAP sensor, throttle body, load axis,\n" +
-        "   deletes, switches) and Apply. Save it as a car setup file to reuse it on another file.\n" +
-        "3. Edit maps. Every map in your XDF is sorted into its area (boost, fueling, timing...). Core tuning maps are\n" +
-        "   starred and listed first in each area; tick \"★ only\" to hide the rest. Use Find map to search by name or by what it does.\n" +
-        "   Bold = changed from stock. Grey = can't be edited (the reason is in its tooltip).\n" +
-        "4. Read the safety checks under the map. Errors block saving; warnings need the tick box.\n" +
-        "5. Save a new file (File > Save, or Ctrl+S). Checksums are corrected and verified with the built-in ME7Sum.\n" +
-        "   Your stock file is never changed.\n" +
-        "6. Flash it (ECU > Flash ECU). The app reads the ECU's ID first and shows any mismatch before writing.\n" +
-        "7. Log a few pulls (Logging > Logs and suggestions), review the findings and any suggested edits, and repeat.\n\n" +
-        "Tips\n" +
-        "  - Save a profile (File > Save profile) before big changes, so you can go back.\n" +
-        "  - Type straight into a cell, or select several cells and use Tools > Scale selected map by %.\n" +
-        "  - Tools > Revert selected map to stock undoes all edits to one map.\n" +
-        "  - Maps outside the core list are shown exactly as your XDF defines them. Change them only when you know what they do;\n" +
-        "    any change to them is listed in the safety checks so you can double-check it.\n";
+        "ME7 Workshop builds base files: it adds patches and hardware setup to an ECU file. Tune the maps in TunerPro.\n\n" +
+        "1. Open the ECU file and its XDF (File > Open, or Ctrl+O). The app checks the file's checksums and lists the\n" +
+        "   patches and switches already in it under \"Installed in this file\".\n" +
+        "2. Add what the car needs with the tools on the left: MAP sensor (adds the 5120 patch for 3 and 4 bar), 16-bit load axis,\n" +
+        "   injectors (KRKTE), MAF housing or sensor, throttle body, rpm/load axes, 2-step / no-lift shift, removed parts and switches.\n" +
+        "   Or enter everything on the Car setup page and Apply. Save it as a car setup file to reuse it on another file.\n" +
+        "3. Check \"Changes from the file you opened\" and the safety checks. Errors block saving; warnings need the tick box.\n" +
+        "   Start over drops every change since the file was opened.\n" +
+        "4. Save the base file (File > Save, or Ctrl+S). Checksums are corrected and verified with the built-in ME7Sum.\n" +
+        "   The file you opened is never changed.\n" +
+        "5. Open the saved file in TunerPro with the XDF for this software version and tune it there.\n" +
+        "   With the 5120 patch, use the XDF's \"5120\" entries for pressure maps; with the 16-bit load axis, use its 16-bit axis entry.\n";
 
     /// <summary>Umlauts, ß, or common German function words: only then is a description treated as German.</summary>
     [GeneratedRegex(@"[äöüÄÖÜß]|(?<![\p{L}])(für|und|bei|nach|der|die|das|des|zur|mit|keine|ab|im|von)(?![\p{L}])", RegexOptions.IgnoreCase)]

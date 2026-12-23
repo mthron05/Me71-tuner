@@ -105,7 +105,7 @@ public static class InstalledFeatures
         if (session.LoadAxisInstalled)
         {
             return new(name, session.LoadAxisAddedThisSession ? FeatureState.AddedNow : FeatureState.InFile,
-                $"KFZW/KFZW2 read the 16-bit load axis at 0x{LoadAxisPatch.AxisHeaderAddress:X}.");
+                $"KFZW, KFZW2 and KFZWMS read the 16-bit load axis at 0x{LoadAxisPatch.AxisHeaderAddress:X}.");
         }
         var bytes = session.Working.Bytes;
         if (bytes.Length == RomImage.Me71FlashSize
@@ -123,8 +123,10 @@ public static class InstalledFeatures
         const string name = "5120 patch (3 or 4 bar MAP sensor)";
         if (session.Pressure5120Installed)
         {
+            var unscaled = Pressure5120Patch.UnscaledLimits(session.Working);
             return new(name, session.Pressure5120AddedThisSession ? FeatureState.AddedNow : FeatureState.InFile,
-                "Pressure values use the 5120 hPa scaling. Check DSLGRAD/DSLOFS match your sensor.");
+                "Pressure values use the 5120 hPa scaling. Check DSLGRAD/DSLOFS match your sensor."
+                + (unscaled.Count > 0 ? " Still at stock numbers, so they mean twice the pressure: " + string.Join(", ", unscaled) + "." : ""));
         }
         var working = session.Working;
         if (working.Length == RomImage.Me71FlashSize

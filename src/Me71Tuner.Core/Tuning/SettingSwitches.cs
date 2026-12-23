@@ -152,11 +152,13 @@ public static class SettingSwitches
                 var data = Data(session, "KFDMDARO");
                 var rows = data.Rows;
                 var last = data.Columns - 1;
+                // Some definitions scale this map so its top value reads just under 100 %.
+                var full = Math.Min(100, session.Get("KFDMDARO").Table!.Math.Evaluate(data.RawMax));
                 for (var r = 0; r < rows; r++)
                 {
                     if (on)
                     {
-                        session.SetValue("KFDMDARO", r, last, 100);
+                        session.SetValue("KFDMDARO", r, last, full);
                     }
                     else
                     {
