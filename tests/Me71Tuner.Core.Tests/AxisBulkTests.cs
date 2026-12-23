@@ -15,6 +15,20 @@ public class AxisBulkTests
         Assert.Equal(5000 + (1000 * 2500 / 1700.0), s[3], 6);
     }
 
+    [Theory]
+    [InlineData("rpm")]
+    [InlineData("1/min")]
+    [InlineData("U/min")]
+    [InlineData("Upm")]
+    public void RecognisesEnglishAndGermanRpmUnits(string units) =>
+        Assert.Equal(AxisKind.Rpm, AxisBulk.Classify(units, [1000, 3000, 6000]));
+
+    [Theory]
+    [InlineData("Variable cam timing (NWS)", MapGroup.Cams)]
+    [InlineData("Timing", MapGroup.Timing)]
+    public void CamTimingCategoryIsNotIgnitionTiming(string category, MapGroup expected) =>
+        Assert.Equal(expected, EssentialMaps.GroupFor(category, null, "X"));
+
     [Fact]
     public void RaisesEveryRpmAxisAndKeepsMapValues()
     {

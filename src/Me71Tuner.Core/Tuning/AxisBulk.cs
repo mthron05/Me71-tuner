@@ -79,7 +79,7 @@ public static class AxisBulk
             }
         }
         var u = units.Trim().ToLowerInvariant();
-        if (values[^1] >= 2000 && (u.Contains("rpm") || u.Contains("1/min") || u.Contains("u/min") || (u.Length == 0 && values[0] >= 300 && values[^1] >= 4000 && values[^1] <= 9000)))
+        if (values[^1] >= 2000 && (u.Contains("rpm") || u.Contains("1/min") || u.Contains("u/min") || u.Contains("upm") || (u.Length == 0 && values[0] >= 300 && values[^1] >= 4000 && values[^1] <= 9000)))
         {
             return AxisKind.Rpm;
         }

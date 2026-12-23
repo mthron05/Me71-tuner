@@ -259,6 +259,11 @@ public static class EssentialMaps
         {
             return MapGroup.ColdStart;
         }
+        // Before "timing": the XDF category is "Variable cam timing (NWS)".
+        if (c.Contains("cam timing"))
+        {
+            return MapGroup.Cams;
+        }
         if (c.Contains("knock") || c.Contains("timing") || c.Contains("ignition"))
         {
             return MapGroup.Timing;
