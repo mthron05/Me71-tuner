@@ -12,6 +12,8 @@ namespace Me71Tuner.Core.Tuning;
 /// editing or re-interpolating that axis changed some other map's data instead. For example 8D0907551M-20190711
 /// gives KFTARX the axis of KFPEDR, the reverse gear pedal map.
 ///
+/// The FKSTT, KFDYES, TTEGA, TWDDTV, FWFTBRTA and RLLRTMO fixes come from Bosch's own definition of software 0002.
+///
 /// A fix only applies when the map's data address and the wrong address both match exactly, and the image has
 /// the right number of points stored in front of the right axis. Anything else is left as the definition has it.
 /// </summary>
@@ -56,6 +58,12 @@ public static class DefinitionCorrections
         new(0x18D7F, true, 0x10165, 0x10158), // KFFWL_1_A
         new(0x11F8D, true, 0x11F34, 0x11F40), // WPEDKO
         new(0x14129, true, 0x1407E, 0x14075), // KFMDZOF_UM
+
+        // The two FKSTT curves each have their own temperature axis right in front of them; the definitions swap them.
+        new(0x14FA8, true, 0x14FC1, 0x14F9B), // first curve (Bosch FKSTT_0_A, the community XDFs call it FKSTT_1_A)
+        new(0x14FCE, true, 0x14F9B, 0x14FC1), // second curve (Bosch FKSTT_1_A, the community XDFs call it FKSTT_0_A)
+
+        new(0x1CB3E, false, 0x18278, 0x18267), // KFDYES. 0x18278 is the axis of AZKELDYN, DRLKRAN and others
     ];
 
     /// <summary>The definition with the known mistakes fixed, and one line per map that was changed.</summary>
@@ -150,6 +158,23 @@ public static class DefinitionCorrections
                     Units = "s",
                 };
                 what.Add("value is at 0x18F6A, not 0x1C3EE");
+                break;
+
+            // Two times read from an unrelated setting that holds the same number in a stock file.
+            case 0x1C732 when table is { Title: "TTEGA", IsConstant: true }:
+                table = table with { Data = table.Data with { Address = 0x1C33E } };
+                what.Add("value is at 0x1C33E, not 0x1C732 (TABSTKHX)");
+                break;
+            case 0x1B590 when table is { Title: "TWDDTV", IsConstant: true }:
+                table = table with { Data = table.Data with { Address = 0x1B64A } };
+                what.Add("value is at 0x1B64A, not 0x1B590 (MLOSTEST)");
+                break;
+
+            // Curves with one row: the one-point y axis is a byte of another setting (FDVANS, DTMR).
+            case 0x1886A when table is { Rows: 1, YAxis: { Count: 1, Data.Address: 0x18859 } }:
+            case 0x19F98 when table is { Rows: 1, YAxis: { Count: 1, Data.Address: 0x19F8D } }:
+                table = table with { YAxis = table.YAxis! with { Data = null, Labels = [] } };
+                what.Add("is a curve and has no y axis");
                 break;
 
             // 16-bit values listed as 8-bit: anything above 255 couldn't be entered.

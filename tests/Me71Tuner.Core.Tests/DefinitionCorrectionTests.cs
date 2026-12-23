@@ -81,6 +81,44 @@ public class DefinitionCorrectionTests
     }
 
     [Fact]
+    public void ReadsTtegaAndTwddtvFromTheirOwnAddress()
+    {
+        foreach (var (title, wrong, right) in new[] { ("TTEGA", 0x1C732, 0x1C33E), ("TWDDTV", 0x1B590, 0x1B64A) })
+        {
+            Assert.Equal(right, Corrected(Table(title, wrong, 16, 1, 1, null, null, "0.1*X", "s"), Image(), out var notes).Data.Address);
+            Assert.Single(notes);
+
+            // The setting that really is at the old address, and a definition that is already right, stay as they are.
+            var other = Table("OTHER", wrong, 16, 1, 1, null, null);
+            Assert.Same(other, Corrected(other, Image(), out _));
+            var good = Table(title, right, 16, 1, 1, null, null);
+            Assert.Same(good, Corrected(good, Image(), out _));
+        }
+    }
+
+    [Fact]
+    public void GivesFksttAndKfdyesTheirOwnAxes()
+    {
+        var image = Image(b => { b[0x14F9A] = 12; b[0x14FC0] = 12; b[0x18266] = 16; });
+        Assert.Equal(0x14F9B, Corrected(Table("FKSTT_1_A", 0x14FA8, 16, 1, 12, Axis(0x14FC1, 8, 12), null), image, out _).XAxis!.Data!.Address);
+        Assert.Equal(0x14FC1, Corrected(Table("FKSTT_0_A", 0x14FCE, 16, 1, 12, Axis(0x14F9B, 8, 12), null), image, out _).XAxis!.Data!.Address);
+        var kfdyes = Corrected(Table("KFDYES", 0x1CB3E, 16, 16, 6, Axis(0x18299, 8, 6), Axis(0x18278, 8, 16)), image, out _);
+        Assert.Equal((0x18299, 0x18267), (kfdyes.XAxis!.Data!.Address, kfdyes.YAxis!.Data!.Address));
+    }
+
+    [Fact]
+    public void DropsTheYAxisOfCurvesThatHaveNone()
+    {
+        foreach (var (title, data, x, y, n) in new[] { ("FWFTBRTA", 0x1886A, 0x1885C, 0x18859, 14), ("RLLRTMO", 0x19F98, 0x19F90, 0x19F8D, 8) })
+        {
+            var table = Corrected(Table(title, data, 8, 1, n, Axis(x, 8, n), Axis(y, 8, 1)), Image(), out var notes);
+            Assert.Null(table.YAxis!.Data);
+            Assert.Equal(x, table.XAxis!.Data!.Address);
+            Assert.Single(notes);
+        }
+    }
+
+    [Fact]
     public void BaseOffsetIsReadInBothForms()
     {
         static int KrkteAddress(string baseOffset) =>
@@ -130,6 +168,18 @@ public class DefinitionCorrectionTests
         Assert.True(ColdStart.IsTemperatureUnit(session.Get("KFWWNS").Table!.XAxis!.Units));
         Assert.Equal(6, session.Get("KFPRG").Table!.Rows);
         Assert.InRange(session.ReadWorking("ZKWLAFWL")[0, 0], 1.9, 2.0);
+
+        Assert.Equal((0x1C33E, 0x1B64A), (session.Get("TTEGA").Table!.Data.Address, session.Get("TWDDTV").Table!.Data.Address));
+        Assert.Equal(0x18267, session.Get("KFDYES").Table!.YAxis!.Data!.Address);
+        foreach (var name in new[] { "FKSTT_0_A", "FKSTT_1_A" })
+        {
+            var curve = session.Get(name).Table!;
+            Assert.Equal(curve.Data.Address, curve.XAxis!.Data!.Address + 13); // the 12 axis bytes, then an even address
+        }
+        foreach (var name in new[] { "FWFTBRTA", "RLLRTMO" })
+        {
+            Assert.Null(session.Get(name).Table!.YAxis?.Data);
+        }
 
         // Stretching every rpm axis no longer reaches the reverse pedal map through KFTARX.
         var pedalAxis = new EmbeddedData(0x15FD8, 16, false, true, false, 1, 8);
