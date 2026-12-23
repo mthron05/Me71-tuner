@@ -1,135 +1,55 @@
 <Window x:Class="Me71Tuner.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:Me71Tuner.App"
-        Title="ME7 Workshop - ME7.1 tuner for the 8D0907551M" Icon="app.ico" Height="800" Width="1280" MinWidth="900" MinHeight="600"
-        Loaded="Window_Loaded" Closing="Window_Closing">
+        Title="ME7 Workshop - base file builder for the 8D0907551M" Icon="app.ico" Height="760" Width="1180" MinWidth="860" MinHeight="560">
+    <Window.Resources>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Margin" Value="0,12,0,4" />
+        </Style>
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+    </Window.Resources>
     <DockPanel>
         <Menu DockPanel.Dock="Top" Padding="2">
             <MenuItem Header="_File">
                 <MenuItem Header="_Open ECU file and definition..." Click="OpenStock_Click" InputGestureText="Ctrl+O" />
-                <MenuItem Header="_Save tuned file..." Click="Save_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveButton}" InputGestureText="Ctrl+S" />
-                <Separator />
-                <MenuItem Header="Save _profile..." Click="SaveProfile_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveProfileButton}" />
-                <MenuItem Header="_Load profile..." Click="LoadProfile_Click" IsEnabled="{Binding IsEnabled, ElementName=LoadProfileButton}" />
-                <MenuItem Header="_Compare with profile..." Click="CompareProfile_Click" IsEnabled="{Binding IsEnabled, ElementName=CompareProfileButton}" />
+                <MenuItem Header="_Save base file..." Click="Save_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveButton}" InputGestureText="Ctrl+S" />
+                <MenuItem Header="Start _over (undo everything since opening)" Click="StartOver_Click" IsEnabled="{Binding IsEnabled, ElementName=StartOverButton}" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
-            <MenuItem Header="_Edit">
-                <MenuItem x:Name="UndoMenu" Header="_Undo" Click="Undo_Click" InputGestureText="Ctrl+Z" IsEnabled="{Binding IsEnabled, ElementName=UndoButton}" />
-                <MenuItem x:Name="RedoMenu" Header="_Redo" Click="Redo_Click" InputGestureText="Ctrl+Y" IsEnabled="{Binding IsEnabled, ElementName=RedoButton}" />
-                <Separator />
-                <MenuItem Header="_Copy cells (for Excel)" Click="CopyCells_Click" InputGestureText="Ctrl+C" IsEnabled="{Binding IsEnabled, ElementName=CopyButton}" />
-                <MenuItem Header="_Paste cells" Click="PasteCells_Click" InputGestureText="Ctrl+V" IsEnabled="{Binding IsEnabled, ElementName=PasteButton}" />
-                <Separator />
-                <MenuItem Header="_Set selected cells to..." Click="SetCells_Click" IsEnabled="{Binding IsEnabled, ElementName=SetCellsButton}" />
-                <MenuItem Header="_Add to selected cells..." Click="AddCells_Click" IsEnabled="{Binding IsEnabled, ElementName=AddCellsButton}" />
-                <MenuItem Header="Change selected cells by _%..." Click="PercentCells_Click" IsEnabled="{Binding IsEnabled, ElementName=PercentCellsButton}" />
-                <MenuItem Header="Interpolate along _rows" Click="InterpRows_Click" IsEnabled="{Binding IsEnabled, ElementName=InterpRowsButton}" />
-                <MenuItem Header="Interpolate along _columns" Click="InterpCols_Click" IsEnabled="{Binding IsEnabled, ElementName=InterpColsButton}" />
-                <MenuItem Header="Interpolate the _block (from its corners)" Click="Interp2d_Click" IsEnabled="{Binding IsEnabled, ElementName=Interp2dButton}" />
-                <MenuItem Header="S_mooth selected cells..." Click="Smooth_Click" IsEnabled="{Binding IsEnabled, ElementName=SmoothButton}" />
-                <Separator />
-                <MenuItem Header="Select whole r_ows" Click="SelectRows_Click" />
-                <MenuItem Header="Select whole colu_mns" Click="SelectColumns_Click" />
-                <Separator />
-                <MenuItem Header="_Export this map to CSV..." Click="ExportMap_Click" />
-                <MenuItem Header="Export all _changed maps to CSV..." Click="ExportChanged_Click" />
-            </MenuItem>
-            <MenuItem Header="_Compare" SubmenuOpened="CompareMenu_SubmenuOpened">
-                <MenuItem Header="_Load compare file(s)... (up to 4)" Click="LoadCompare_Click" />
-                <MenuItem x:Name="CompareFilesMenu" Header="Compare _with">
-                    <MenuItem Header="(none loaded)" IsEnabled="False" />
-                </MenuItem>
-                <Separator />
-                <MenuItem Header="_Edit my file" Tag="0" Click="CompareViewMenu_Click" />
-                <MenuItem Header="Show the _difference (mine minus compare)" Tag="1" Click="CompareViewMenu_Click" />
-                <MenuItem Header="Show the compare file's _values" Tag="2" Click="CompareViewMenu_Click" />
-                <Separator />
-                <MenuItem Header="_Copy selected cells from the compare file" Click="CopyFromCompare_Click" />
-                <MenuItem Header="List _maps that differ..." Click="CompareDifferences_Click" />
-                <MenuItem Header="C_lear compare files" Click="ClearCompare_Click" />
-            </MenuItem>
-            <MenuItem Header="_Projects" SubmenuOpened="ProjectsMenu_SubmenuOpened">
-                <MenuItem Header="_New project from the open file..." Click="NewProject_Click" />
-                <MenuItem Header="_Open project..." Click="OpenProject_Click" />
-                <MenuItem x:Name="RecentProjectsMenu" Header="_Recent projects">
-                    <MenuItem Header="(none yet)" IsEnabled="False" />
-                </MenuItem>
-                <MenuItem Header="_Save project now" Click="SaveProject_Click" />
-                <MenuItem Header="_Close project (keep the file open)" Click="CloseProject_Click" />
-                <Separator />
-                <MenuItem x:Name="ReopenLastMenu" Header="Reopen the last project when the app starts" IsCheckable="True" Click="ReopenLast_Click" />
-                <MenuItem Header="Open the projects _folder" Click="ProjectsFolder_Click" />
-            </MenuItem>
-            <MenuItem Header="_ECU">
-                <MenuItem Header="_Flash ECU (read, write, fault codes)..." Click="Flash_Click" />
-                <MenuItem Header="Open _NefMoto instead" Click="OpenNefMoto_Click" />
-            </MenuItem>
-            <MenuItem Header="_Logging">
-                <MenuItem Header="_Logs and suggestions..." Click="Logs_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
-                <MenuItem Header="_PID helper..." Click="Pid_Click" IsEnabled="{Binding IsEnabled, ElementName=PidButton}" />
-                <Separator />
-                <MenuItem x:Name="LiveMenu" Header="_Live view: follow the engine on the open map" Click="Live_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
-                <Separator />
-                <MenuItem Header="Show logged data on _maps..." Click="TraceLogs_Click" />
-                <MenuItem Header="_Clear logged data from maps" Click="ClearTrace_Click" />
-            </MenuItem>
-            <MenuItem Header="_Tools">
-                <MenuItem Header="{Binding Content, ElementName=LaunchButton}" Click="Launch_Click" IsEnabled="{Binding IsEnabled, ElementName=LaunchButton}" />
-                <MenuItem Header="_Throttle body resize..." Click="Throttle_Click" IsEnabled="{Binding IsEnabled, ElementName=ThrottleButton}" />
-                <MenuItem Header="_Car setup page (your modifications)..." Click="CarSetup_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
-                <MenuItem Header="C_old start tuning (start, after-start, warm-up)..." Click="ColdStart_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
-                <MenuItem Header="_MAF scaling (housing, Hitachi/Bosch)..." Click="Maf_Click" IsEnabled="{Binding IsEnabled, ElementName=MafButton}" />
-                <MenuItem Header="_Injector calculator..." Click="Injector_Click" IsEnabled="{Binding IsEnabled, ElementName=InjectorButton}" />
-                <MenuItem Header="_Scale selected map by %..." Click="Scale_Click" IsEnabled="{Binding IsEnabled, ElementName=ScaleButton}" />
-                <MenuItem Header="_Revert selected map to stock" Click="Revert_Click" IsEnabled="{Binding IsEnabled, ElementName=RevertButton}" />
-                <MenuItem Header="Change rpm or load a_xes everywhere (raise the range)..." Click="AxisBulk_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" />
-                <MenuItem Header="Edit selected map's _axes..." Click="Axis_Click" IsEnabled="{Binding IsEnabled, ElementName=AxisButton}" />
-                <Separator />
-                <MenuItem Header="Change _impact report..." Click="ImpactReport_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveProfileButton}" />
-            </MenuItem>
             <MenuItem Header="_Settings">
-                <MenuItem Header="Update _linked maps" IsCheckable="True" IsChecked="{Binding IsChecked, ElementName=AutoLinked, Mode=TwoWay}" />
-                <MenuItem Header="_Mirror KFZW/KFZW2 edits" IsCheckable="True" IsChecked="{Binding IsChecked, ElementName=MirrorCams, Mode=TwoWay}" />
-                <Separator />
                 <MenuItem Header="Set ME7Sum location (only if the built-in one is missing)..." Click="SetMe7Sum_Click" />
-                <MenuItem Header="Set NefMoto location..." Click="SetNefMoto_Click" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_Getting started" Click="HelpStart_Click" />
                 <MenuItem Header="_Map names and terms" Click="HelpTerms_Click" />
-                <MenuItem Header="_Corrections made to this XDF" Click="Corrections_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
-                <MenuItem Header="Open the Bosch ME7 _function sheet (PDF, S4wiki)" Click="HelpSheet_Click" />
+                <MenuItem Header="_Corrections made to this XDF" Click="Corrections_Click" IsEnabled="{Binding IsEnabled, ElementName=StartOverButton}" />
                 <MenuItem Header="How _ME7 works (torque structure)" Click="HelpMe7_Click" />
-                <MenuItem Header="_About the Bosch function sheets" Click="HelpSheets_Click" />
+                <MenuItem Header="Open the Bosch ME7 _function sheet (PDF, S4wiki)" Click="HelpSheet_Click" />
             </MenuItem>
         </Menu>
 
         <ToolBarTray DockPanel.Dock="Top">
             <ToolBar ToolBarTray.IsLocked="True">
                 <Button Content="Open file..." Click="OpenStock_Click" Style="{StaticResource AccentButton}"
-                        ToolTip="Open a 1 MB ECU file (stock read or your own base file) and its matching .xdf definition" />
-                <Button x:Name="SaveButton" Content="Save tuned file..." Click="Save_Click" IsEnabled="False" Style="{StaticResource AccentButton}"
+                        ToolTip="Open a 1 MB ECU file (stock read or another base file) and its matching .xdf definition" />
+                <Button x:Name="SaveButton" Content="Save base file..." Click="Save_Click" IsEnabled="False" Style="{StaticResource AccentButton}"
                         ToolTip="Check safety, correct and verify checksums, then save as a new file" />
                 <Separator />
-                <Button Content="Flash ECU..." Click="Flash_Click" Padding="8,3"
-                        ToolTip="Read or write the ECU with NefMoto's ecuflash, built into this app" />
-                <Separator />
-                <Button x:Name="LogsButton" Content="Logs and suggestions..." Click="Logs_Click" IsEnabled="False" Padding="8,3"
-                        ToolTip="Start ME7Logger, load logs, and review edits worked out from them" />
-                <Button x:Name="LiveButton" Content="● Live view" Click="Live_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" Padding="8,3"
-                        ToolTip="Connect ME7Logger and highlight the cell the engine is using right now on the open map (read only)" />
-                <Button x:Name="PidButton" Content="PID helper..." Click="Pid_Click" IsEnabled="False" Padding="8,3"
-                        ToolTip="Scratch copy of a boost map you can fill from rpm points or logs, then write to the map" />
-                <Separator />
-                <Button x:Name="SaveProfileButton" Content="Save profile..." Click="SaveProfile_Click" IsEnabled="False" Padding="8,3"
-                        ToolTip="Save your current edits as a named profile, e.g. 91 or E85" />
-                <Button x:Name="LoadProfileButton" Content="Load profile..." Click="LoadProfile_Click" IsEnabled="False" Padding="8,3"
-                        ToolTip="Reset to stock and apply a saved profile" />
-                <Button x:Name="CompareProfileButton" Content="Compare..." Click="CompareProfile_Click" IsEnabled="False" Padding="8,3"
-                        ToolTip="List which maps differ between your current edits and a saved profile" />
+                <Button x:Name="StartOverButton" Content="Start over" Click="StartOver_Click" IsEnabled="False" Padding="8,3"
+                        ToolTip="Reopen the file you opened, dropping every change made since" />
             </ToolBar>
         </ToolBarTray>
 
@@ -141,202 +61,107 @@
             <StatusBarItem>
                 <TextBlock x:Name="ChecksumStatus" Text="" />
             </StatusBarItem>
-            <Separator />
-            <StatusBarItem>
-                <TextBlock x:Name="LiveStatus" Text="" Foreground="#3DF58A" FontWeight="SemiBold" />
-            </StatusBarItem>
-            <StatusBarItem>
-                <TextBlock x:Name="ProjectStatus" Text="No project: Projects > New project keeps your place." />
-            </StatusBarItem>
         </StatusBar>
 
-        <Grid Margin="6">
+        <Grid Margin="8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
-                <ColumnDefinition Width="6" />
+                <ColumnDefinition Width="360" />
+                <ColumnDefinition Width="12" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <DockPanel Grid.Column="0">
-                <Expander DockPanel.Dock="Top" Header="Car setup" IsExpanded="True" FontWeight="SemiBold" Margin="0,0,0,6">
-                    <!-- Capped and scrollable so the map list below always keeps most of the column. -->
-                    <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="4,4,8,4" TextElement.FontWeight="Normal">
-                        <Button x:Name="CarSetupButton" Content="Car setup page..." Click="CarSetup_Click" IsEnabled="False" Margin="0,0,0,6" Padding="4,2"
-                                ToolTip="Enter this car's modifications (injectors, MAF, MAP sensor, throttle, deletes, switches) on one page, save them, and apply them to any file" />
-                        <TextBlock Text="Installed in this file" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,2"
-                                   ToolTip="Patches and switches found in the open file. Green = already in the file you opened, blue = added by you now, orange = changed but not this app's version." />
-                        <StackPanel x:Name="InstalledPanel" Margin="0,0,0,6">
-                            <TextBlock Text="Open a file to check." Foreground="{StaticResource SubtleTextBrush}" />
-                        </StackPanel>
-                        <TextBlock Text="Hardware" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,0,0,2" />
-                        <Grid Margin="0,0,0,4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="80" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="MAP sensor" VerticalAlignment="Center" />
-                            <ComboBox x:Name="SensorCombo" Grid.Column="1" IsEnabled="False" SelectionChanged="Sensor_Changed" Margin="0,1"
-                                      ToolTip="3 and 4 bar sensors need the 5120 patch, which this adds, and fills in DSLGRAD/DSLOFS for the Bosch part shown. Overwrite them if your sensor differs.">
-                                <ComboBoxItem Content="Stock (2.5 bar)" />
-                                <ComboBoxItem Content="3 bar (Bosch 0 281 002 401)" />
-                                <ComboBoxItem Content="4 bar (Bosch 0 281 006 059)" />
-                            </ComboBox>
-                            <TextBlock Grid.Row="1" Text="Load axis" VerticalAlignment="Center" />
-                            <ComboBox x:Name="LoadAxisCombo" Grid.Row="1" Grid.Column="1" IsEnabled="False" SelectionChanged="LoadAxis_Changed" Margin="0,1"
-                                      ToolTip="The 16-bit ignition load axis lets KFZW/KFZW2 go above 191% load">
-                                <ComboBoxItem Content="8-bit (stock, up to 191%)" />
-                                <ComboBoxItem Content="16-bit (above 191%)" />
-                            </ComboBox>
-                        </Grid>
-                        <CheckBox x:Name="EgtDelete" Content="EGT sensors removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
-                                  ToolTip="Turns off EGT sensor and EGT regulation diagnosis (CDATS, CDATR) and closed-loop EGT regulation (CATR). Modelled EGT protection stays." />
-                        <CheckBox x:Name="N249Delete" Content="N249 diverter valve removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
-                                  ToolTip="Sets N249's ESKONF bits to 11 (diagnosis not active), so a removed valve sets no fault code" />
+            <!-- Left: everything that goes into a base file. -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="SetupColumn" Margin="0,0,10,0">
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,0"
+                               Text="Open a file, add the patches and hardware the car needs, then save a base file to tune in TunerPro." />
 
-                        <TextBlock Text="Switches" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,8,0,2" />
-                        <CheckBox x:Name="MsrOffBox" Content="MSR off" IsEnabled="False" Click="Switch_Click" Margin="0,2"
-                                  ToolTip="CWMSRCAN bit 0: ignore engine drag torque (MSR) requests from the ABS unit" />
-                        <CheckBox x:Name="AsrOffBox" Content="ASR (traction control) off" IsEnabled="False" Click="Switch_Click" Margin="0,2"
-                                  ToolTip="NASNOTKL at maximum: no traction control torque cut" />
-                        <CheckBox x:Name="ArmdOffBox" Content="Anti-judder (ARMD) off at full throttle" IsEnabled="False" Click="Switch_Click" Margin="0,2"
-                                  ToolTip="KFDMDARO last column (50 % pedal) set to 100 % in every gear" />
-                        <CheckBox x:Name="SoftLimiterBox" Content="Soft launch limiter..." IsEnabled="False" Click="Switch_Click" Margin="0,2"
-                                  ToolTip="Standstill rev limit (NMAX) for launches, NMAXOG as the normal redline" />
-                        <TextBlock Text="Tools" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,8,0,2" />
-                        <Button x:Name="AxisBulkButton" Content="Rpm / load axes everywhere..." Click="AxisBulk_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" Margin="0,1" Padding="4,2"
-                                ToolTip="Raise the rpm or load range of every map at once (for tuning above 6700 rpm or 191% load); every map is re-interpolated" />
-                        <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
-                                ToolTip="Add the community launch control and no-lift shift code to this file" />
-                        <Button x:Name="MafButton" Content="MAF scaling..." Click="Maf_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
-                                ToolTip="Rescale MLHFM for a new MAF housing, or switch between Hitachi and Bosch sensors (MLOFS)" />
-                        <Button x:Name="ColdStartButton" Content="Cold start tuning..." Click="ColdStart_Click" IsEnabled="{Binding IsEnabled, ElementName=CarSetupButton}" Margin="0,1" Padding="4,2"
-                                ToolTip="Start, after-start and warm-up maps in order, scale by coolant temperature (every copy together), ethanol and cold start log check" />
-                        <Button x:Name="ThrottleButton" Content="Throttle body resize..." Click="Throttle_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
-                                ToolTip="Rescale the throttle airflow maps for a different throttle bore" />
-                        <Button x:Name="InjectorButton" Content="Injector calculator..." Click="Injector_Click" IsEnabled="False" Margin="0,1" Padding="4,2"
-                                ToolTip="Work out KRKTE from your injector's flow and fuel pressure" />
+                    <TextBlock Text="Car setup" Style="{StaticResource SectionTitle}" />
+                    <Button x:Name="CarSetupButton" Content="Car setup page (all hardware at once)..." Click="CarSetup_Click" IsEnabled="False" Style="{StaticResource ToolButton}"
+                            ToolTip="Enter the car's injectors, MAF, MAP sensor, throttle, deletes and switches on one page. Save it as a setup file and apply it to any base file." />
 
-                        <TextBlock Text="When editing" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" Margin="0,8,0,2" />
-                        <CheckBox x:Name="AutoLinked" Content="Update linked maps" IsChecked="True" Margin="0,2"
-                                  ToolTip="Rebuild inverse maps (KFMIRL/KFMIOP, KFMSNWDK/KFWDKMSN) and keep NMAXF 300 rpm above NMAX" />
-                        <CheckBox x:Name="MirrorCams" Content="Mirror KFZW/KFZW2 edits" IsChecked="False" Margin="0,2"
-                                  ToolTip="Apply the same change to the other cam-state map (KFZW and KFZW2, KFZWOP and KFZWOP2)" />
-                    </StackPanel>
-                    </ScrollViewer>
-                </Expander>
-                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                    <TextBlock Text="Find map:" VerticalAlignment="Center" Margin="0,0,4,0" />
-                    <CheckBox x:Name="CoreOnlyBox" DockPanel.Dock="Right" Content="★ only" Margin="6,0,0,0" VerticalAlignment="Center"
-                              Checked="MapSearch_Changed" Unchecked="MapSearch_Changed"
-                              ToolTip="Show only the core tuning maps (marked with a star)" />
-                    <TextBox x:Name="MapSearch" TextChanged="MapSearch_Changed"
-                             ToolTip="Type part of a map name or what it does, e.g. KFZW, boost, injector" />
-                </DockPanel>
-                <TreeView x:Name="MapTree" SelectedItemChanged="MapTree_SelectedItemChanged" MinHeight="200" />
-            </DockPanel>
-            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" />
+                    <TextBlock Text="Hardware" Style="{StaticResource SectionTitle}" />
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="MAP sensor" VerticalAlignment="Center" />
+                        <ComboBox x:Name="SensorCombo" Grid.Column="1" IsEnabled="False" SelectionChanged="Sensor_Changed" Margin="0,2"
+                                  ToolTip="3 and 4 bar sensors need the 5120 patch, which this adds, and fills in DSLGRAD/DSLOFS for the Bosch part shown">
+                            <ComboBoxItem Content="Stock (2.5 bar)" />
+                            <ComboBoxItem Content="3 bar (Bosch 0 281 002 401)" />
+                            <ComboBoxItem Content="4 bar (Bosch 0 281 006 059)" />
+                        </ComboBox>
+                        <TextBlock Grid.Row="1" Text="Load axis" VerticalAlignment="Center" />
+                        <ComboBox x:Name="LoadAxisCombo" Grid.Row="1" Grid.Column="1" IsEnabled="False" SelectionChanged="LoadAxis_Changed" Margin="0,2"
+                                  ToolTip="The 16-bit ignition load axis lets KFZW/KFZW2 go above 191% load">
+                            <ComboBoxItem Content="8-bit (stock, up to 191%)" />
+                            <ComboBoxItem Content="16-bit (above 191%)" />
+                        </ComboBox>
+                    </Grid>
+                    <Button x:Name="InjectorButton" Content="Injectors (KRKTE calculator)..." Click="Injector_Click" IsEnabled="False" Style="{StaticResource ToolButton}"
+                            ToolTip="Work out KRKTE from the injector's flow and fuel pressure" />
+                    <Button x:Name="MafButton" Content="MAF housing or sensor (MLHFM scaling)..." Click="Maf_Click" IsEnabled="False" Style="{StaticResource ToolButton}"
+                            ToolTip="Rescale MLHFM for a new MAF housing, or switch between Hitachi and Bosch sensors (MLOFS)" />
+                    <Button x:Name="ThrottleButton" Content="Throttle body size..." Click="Throttle_Click" IsEnabled="False" Style="{StaticResource ToolButton}"
+                            ToolTip="Rescale the throttle airflow maps (KFMSNWDK, KFWDKMSN, WDKUGDN) for a different bore" />
+                    <Button x:Name="AxisBulkButton" Content="Rpm / load axes everywhere..." Click="AxisBulk_Click" IsEnabled="False" Style="{StaticResource ToolButton}"
+                            ToolTip="Raise the rpm or load range of every map at once (above 6700 rpm or 191% load); every map is re-interpolated" />
 
+                    <TextBlock Text="Patches" Style="{StaticResource SectionTitle}" />
+                    <Button x:Name="LaunchButton" Content="Install 2-step / no-lift shift..." Click="Launch_Click" IsEnabled="False" Style="{StaticResource ToolButton}"
+                            ToolTip="Add the community launch control and no-lift shift code (S4wiki) to this file" />
+
+                    <TextBlock Text="Removed parts" Style="{StaticResource SectionTitle}" />
+                    <CheckBox x:Name="EgtDelete" Content="EGT sensors removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
+                              ToolTip="Turns off EGT sensor and EGT regulation diagnosis (CDATS, CDATR) and closed-loop EGT regulation (CATR). Modelled EGT protection stays." />
+                    <CheckBox x:Name="N249Delete" Content="N249 diverter valve removed" IsEnabled="False" Click="Delete_Click" Margin="0,2"
+                              ToolTip="Sets N249's ESKONF bits to 11 (diagnosis not active), so a removed valve sets no fault code" />
+
+                    <TextBlock Text="Switches" Style="{StaticResource SectionTitle}" />
+                    <CheckBox x:Name="MsrOffBox" Content="MSR off" IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                              ToolTip="CWMSRCAN bit 0: ignore engine drag torque (MSR) requests from the ABS unit" />
+                    <CheckBox x:Name="AsrOffBox" Content="ASR (traction control) off" IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                              ToolTip="NASNOTKL at maximum: no traction control torque cut" />
+                    <CheckBox x:Name="ArmdOffBox" Content="Anti-judder (ARMD) off at full throttle" IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                              ToolTip="KFDMDARO last column (50 % pedal) set to 100 % in every gear" />
+                    <CheckBox x:Name="SoftLimiterBox" Content="Soft launch limiter..." IsEnabled="False" Click="Switch_Click" Margin="0,2"
+                              ToolTip="Standstill rev limit (NMAX) for launches, NMAXOG as the normal redline" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Right: what the file has, what changed, and the save checks. -->
             <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" MinHeight="120" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-
-                <StackPanel Grid.Row="0" Margin="0,0,0,6">
-                    <DockPanel>
-                        <Button x:Name="ScaleButton" DockPanel.Dock="Right" Content="Scale map by %..." Click="Scale_Click" IsEnabled="False" Padding="8,2" Margin="6,0,0,0"
-                                ToolTip="Multiply every cell of this map by the same percentage, for example to change a PID gain" />
-                        <Button x:Name="RevertButton" DockPanel.Dock="Right" Content="Revert map to stock" Click="Revert_Click" IsEnabled="False" Padding="8,2" />
-                        <Button x:Name="AxisButton" DockPanel.Dock="Right" Content="Edit axes..." Click="Axis_Click" IsEnabled="False" Padding="8,2" Margin="0,0,6,0"
-                                ToolTip="Change this map's breakpoints; every map sharing the axis follows and is re-interpolated" />
-                        <ComboBox x:Name="GraphModeCombo" DockPanel.Dock="Right" Width="120" Margin="6,0,0,0" SelectedIndex="0" SelectionChanged="GraphMode_Changed"
-                                  ToolTip="How two-axis maps are drawn: a 3D surface you can rotate, or one line per row">
-                            <ComboBoxItem Content="3D surface" />
-                            <ComboBoxItem Content="Lines" />
-                        </ComboBox>
-                        <CheckBox x:Name="ShowGraphBox" DockPanel.Dock="Right" Content="Graph" IsChecked="True" VerticalAlignment="Center" Margin="10,0,0,0"
-                                  Checked="ShowGraph_Changed" Unchecked="ShowGraph_Changed" ToolTip="Show the map's graph under the table" />
-                        <CheckBox x:Name="HeatColors" DockPanel.Dock="Right" Content="Heat colors" IsChecked="True" VerticalAlignment="Center" Margin="10,0,0,0"
-                                  Checked="HeatColors_Changed" Unchecked="HeatColors_Changed" ToolTip="Color the table cells by value, low blue to high red" />
-                        <TextBlock x:Name="MapTitle" FontSize="20" FontWeight="SemiBold" Text="Open a file to start" />
-                    </DockPanel>
-                    <TextBlock x:Name="MapDescription" TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" />
-                    <TextBlock x:Name="MapAxes" TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" />
-                    <TextBlock x:Name="LinkedInfo" TextWrapping="Wrap" Foreground="{StaticResource AccentBrush}" />
-                    <Expander x:Name="ImpactExpander" Header="What changing this map affects (Bosch function sheet)" IsExpanded="False" Margin="0,4,0,0" Visibility="Collapsed">
-                        <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto">
-                            <TextBlock x:Name="ImpactInfo" TextWrapping="Wrap" Margin="4" />
-                        </ScrollViewer>
-                    </Expander>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="Installed in this file" Style="{StaticResource SectionTitle}" Margin="0,0,0,4"
+                               ToolTip="Patches and switches found in the open file. Green = already in the file you opened, blue = added now, orange = changed but not this app's version." />
+                    <StackPanel x:Name="InstalledPanel">
+                        <TextBlock Text="Open a file to check." Foreground="{StaticResource SubtleTextBrush}" />
+                    </StackPanel>
                 </StackPanel>
-
-                <Grid Grid.Row="1">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" MinHeight="80" />
-                        <RowDefinition x:Name="GraphSplitterRow" Height="6" />
-                        <RowDefinition x:Name="GraphRow" Height="2*" MinHeight="200" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0">
-                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                        <WrapPanel.Resources>
-                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                <Setter Property="Padding" Value="8,2" />
-                                <Setter Property="Margin" Value="0,0,4,0" />
-                            </Style>
-                        </WrapPanel.Resources>
-                        <Button x:Name="UndoButton" Content="Undo" Click="Undo_Click" IsEnabled="False" />
-                        <Button x:Name="RedoButton" Content="Redo" Click="Redo_Click" IsEnabled="False" Margin="0,0,12,0" />
-                        <Button x:Name="SetCellsButton" Content="Set =" Click="SetCells_Click" IsEnabled="False" ToolTip="Set the selected cells to one value" />
-                        <Button x:Name="AddCellsButton" Content="+ / -" Click="AddCells_Click" IsEnabled="False" ToolTip="Add to (or subtract from) the selected cells" />
-                        <Button x:Name="PercentCellsButton" Content="%" Click="PercentCells_Click" IsEnabled="False" ToolTip="Change the selected cells by a percentage" />
-                        <Button x:Name="InterpRowsButton" Content="Interp ↔" Click="InterpRows_Click" IsEnabled="False" ToolTip="Interpolate each row between the first and last selected column (uses the axis breakpoints)" />
-                        <Button x:Name="InterpColsButton" Content="Interp ↕" Click="InterpCols_Click" IsEnabled="False" ToolTip="Interpolate each column between the first and last selected row" />
-                        <Button x:Name="Interp2dButton" Content="Interp block" Click="Interp2d_Click" IsEnabled="False" ToolTip="Fill the selected block from its four corners (bilinear)" />
-                        <Button x:Name="SmoothButton" Content="Smooth" Click="Smooth_Click" IsEnabled="False" ToolTip="Blend the selected cells toward their neighbours" />
-                        <Button Content="Rows" Click="SelectRows_Click" ToolTip="Extend the selection to whole rows (then use % to scale a row)" />
-                        <Button Content="Columns" Click="SelectColumns_Click" Margin="0,0,12,0" ToolTip="Extend the selection to whole columns" />
-                        <Button x:Name="CopyButton" Content="Copy" Click="CopyCells_Click" IsEnabled="False" ToolTip="Copy the selected cells as tab-separated values for Excel (Ctrl+C)" />
-                        <Button x:Name="PasteButton" Content="Paste" Click="PasteCells_Click" IsEnabled="False" Margin="0,0,12,0" ToolTip="Paste a block from Excel at the selected cell (Ctrl+V)" />
-                        <ComboBox x:Name="CompareViewCombo" Width="150" SelectedIndex="0" IsEnabled="False" SelectionChanged="CompareView_Changed" Margin="0,0,4,0"
-                                  ToolTip="With a compare file loaded (Compare menu): edit your file, or show the difference or the other file's values">
-                            <ComboBoxItem Content="Edit my file" />
-                            <ComboBoxItem Content="Difference" />
-                            <ComboBoxItem Content="Compare values" />
-                        </ComboBox>
-                        <ComboBox x:Name="OverlayCombo" Width="150" SelectionChanged="Overlay_Changed"
-                                  ToolTip="Draw another map of the same size over this one on the graph" />
-                    </WrapPanel>
-                    <DataGrid x:Name="MapGrid" PreviewKeyDown="MapGrid_PreviewKeyDown" SelectedCellsChanged="MapGrid_SelectedCellsChanged" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                              CanUserSortColumns="False" CanUserReorderColumns="False" SelectionUnit="Cell" HeadersVisibility="All"
-                              RowHeaderWidth="90" FontFamily="Consolas" EnableColumnVirtualization="True" EnableRowVirtualization="True">
-                        <DataGrid.RowHeaderTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=Item.Label}" />
-                            </DataTemplate>
-                        </DataGrid.RowHeaderTemplate>
-                    </DataGrid>
-                    </DockPanel>
-                    <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" />
-                    <Border x:Name="GraphPanel" Grid.Row="2" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-                        <local:MapGraph x:Name="Graph" />
-                    </Border>
-                </Grid>
-
-                <!-- Safety checks: a one-line summary; click it to see the list (kept small so the graph gets the room). -->
-                <DockPanel Grid.Row="2" Margin="0,6,0,0">
+                <TextBlock Grid.Row="1" x:Name="LastAction" TextWrapping="Wrap" Foreground="{StaticResource AccentBrush}" Margin="0,8,0,0" />
+                <TextBlock Grid.Row="2" Text="Changes from the file you opened" Style="{StaticResource SectionTitle}" />
+                <ListBox Grid.Row="3" x:Name="ChangesList" />
+                <DockPanel Grid.Row="4" Margin="0,8,0,0">
                     <CheckBox x:Name="AcknowledgeWarnings" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="8,3,0,0"
-                              Content="I've read the warnings and will check logs" Checked="Acknowledge_Changed" Unchecked="Acknowledge_Changed" />
+                              Content="I've read the warnings" Checked="Acknowledge_Changed" Unchecked="Acknowledge_Changed" />
                     <Expander x:Name="FindingsExpander" IsExpanded="False">
                         <Expander.Header>
                             <TextBlock x:Name="FindingsSummary" Text="Safety checks" FontWeight="SemiBold" />
                         </Expander.Header>
-                        <ListBox x:Name="Findings" Margin="0,4,0,0" MaxHeight="140" />
+                        <ListBox x:Name="Findings" Margin="0,4,0,0" MaxHeight="160" />
                     </Expander>
                 </DockPanel>
             </Grid>

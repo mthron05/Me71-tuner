@@ -274,44 +274,6 @@ public class ProfileAndInjectorTests
         Assert.Equal(2 * InjectorMath.Krkte(1065, 3, 4), InjectorMath.Krkte(1065, 3, 4, 2.0), 9);
         Assert.Throws<ArgumentOutOfRangeException>(() => InjectorMath.Krkte(0, 3, 4));
     }
-
-    [Fact]
-    public void ProfilesSaveLoadAndCompare()
-    {
-        var dir = TestRom.TempDir();
-        var stock = TestRom.WriteImage(dir);
-        var session = TuneSession.Open(stock, TestRom.Definition());
-        session.SetValue("LDRXN", 0, 1, 160);
-        session.SetValue("KFZW", 1, 0, 20.25);
-
-        var path = Path.Combine(dir, "e85.json");
-        TuneProfile.Capture(session, "E85", "test").Save(path);
-        var loaded = TuneProfile.Load(path);
-        Assert.Equal("E85", loaded.Name);
-        Assert.Equal(2, loaded.Maps.Count);
-
-        var fresh = TuneSession.Open(stock, TestRom.Definition());
-        Assert.Equal(2, loaded.CompareWith(fresh).Count);
-        Assert.Empty(loaded.ApplyTo(fresh));
-        Assert.Equal(160, fresh.ReadWorking("LDRXN")[0, 1], 1);
-        Assert.Equal(20.25, fresh.ReadWorking("KFZW")[1, 0]);
-        Assert.Empty(loaded.CompareWith(fresh));
-
-        // Loading resets edits that aren't in the profile.
-        fresh.SetValue("NMAX", 0, 0, 6900);
-        loaded.ApplyTo(fresh);
-        Assert.Equal(6800, fresh.ReadWorking("NMAX")[0, 0]);
-    }
-
-    [Fact]
-    public void ProfilesRefuseOtherSoftware()
-    {
-        var dir = TestRom.TempDir();
-        var session = TuneSession.Open(TestRom.WriteImage(dir), TestRom.Definition());
-        var profile = TuneProfile.Capture(session, "x");
-        profile.Definition = "8D0907551M-0001";
-        Assert.Throws<InvalidOperationException>(() => profile.ApplyTo(session));
-    }
 }
 
 public class MapHelpTests
@@ -373,25 +335,5 @@ public class AxisInterpolationTests
         Assert.Equal(15, AxisEditor.Interpolate(grid, x, y, 150, 5), 6);
         Assert.Equal(0, AxisEditor.Interpolate(grid, x, y, 50, -5), 6);
         Assert.Equal(30, AxisEditor.Interpolate(grid, x, y, 999, 99), 6);
-    }
-}
-
-public class ChangeImpactTests
-{
-    [Fact]
-    public void KfzwFeedsTheBasicIgnitionAngle()
-    {
-        var impacts = ChangeImpact.For("KFZW");
-        Assert.Contains(impacts, i => i.Function.Code == "ZWGRU" && i.Outputs.Any(o => o.LoggerName == "zwgru"));
-        Assert.Contains("ZWGRU", ChangeImpact.Describe("KFZW"));
-        Assert.Empty(ChangeImpact.For("NOT_A_LABEL_XYZ"));
-    }
-
-    [Fact]
-    public void KfldimxFeedsTheWastegateDuty()
-    {
-        var impacts = ChangeImpact.For("KFLDIMX");
-        Assert.Contains(impacts, i => i.Function.Code == "LDRPID" && i.Function.Sheet == SheetSource.Audi18T
-            && i.Outputs.Any(o => o.LoggerName == "ldtv" && o.UsedBy.Any(f => f.Code == "LDTVMA")));
     }
 }

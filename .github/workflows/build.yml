@@ -20,14 +20,6 @@ jobs:
             8.0.x
             10.0.x
 
-      # NefMoto's open-source command-line flasher (GPL-3.0), built from a pinned commit and shipped next to
-      # the app as a separate program in publish/flasher.
-      - uses: actions/checkout@v4
-        with:
-          repository: NefMoto/NefMotoOpenSource
-          ref: cf72e23da9085fd264b850b40200ddae3e782ee1
-          path: nefmoto
-
       # ME7Sum checksum tool (BSD), built from a pinned commit with MSVC and shipped in publish/tools,
       # so checksums work without a separate download.
       - uses: actions/checkout@v4
@@ -51,15 +43,6 @@ jobs:
           if (-not $p.WaitForExit(90000)) { $p.Kill(); throw "ME7Workshop.exe did not finish its smoke test" }
           Get-Content smoke-err.txt -ErrorAction SilentlyContinue
           if ($p.ExitCode -ne 0) { throw "ME7Workshop.exe smoke test failed with exit code $($p.ExitCode)" }
-
-      - name: Build NefMoto ecuflash
-        shell: pwsh
-        run: |
-          dotnet publish nefmoto/ecuflash/ecuflash.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/flasher
-          Copy-Item nefmoto/LICENSE.txt publish/flasher/LICENSE-NefMoto-GPL3.txt
-          "ecuflash is NefMoto's open-source flasher, GPL-3.0. Source: https://github.com/NefMoto/NefMotoOpenSource/tree/cf72e23da9085fd264b850b40200ddae3e782ee1" | Out-File publish/flasher/SOURCE.txt
-          if (-not (Test-Path publish/flasher/ecuflash.exe)) { throw "ecuflash.exe missing" }
-          Get-ChildItem -Recurse publish/flasher | Select-Object FullName, Length
 
       - name: Build ME7Sum
         shell: cmd
@@ -92,4 +75,4 @@ jobs:
         run: |
           $tag = "build-${{ github.run_number }}"
           Compress-Archive -Path publish/* -DestinationPath ME7Workshop-win-x64.zip
-          gh release create $tag ME7Workshop-win-x64.zip --prerelease --target ${{ github.sha }} --title "ME7 Workshop build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Unzip the whole folder: ME7Workshop.exe plus the flasher folder (NefMoto ecuflash, GPL-3.0) and the tools folder (ME7Sum checksums, BSD). Not tested in a car."
+          gh release create $tag ME7Workshop-win-x64.zip --prerelease --target ${{ github.sha }} --title "ME7 Workshop build ${{ github.run_number }}" --notes "Automatic build of ${{ github.sha }} from first-version. Unzip the whole folder: ME7Workshop.exe plus the tools folder (ME7Sum checksums, BSD). Not tested in a car."

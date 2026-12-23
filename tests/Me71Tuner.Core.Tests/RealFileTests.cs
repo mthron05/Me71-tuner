@@ -292,9 +292,7 @@ public class RealFileTests(ITestOutputHelper output)
         moved[6] = moved[5] - 1;
         Assert.Throws<ArgumentException>(() => AxisEditor.SetMapAxis(session, "KFZW", xAxis: false, moved, reinterpolate: true));
 
-        // Profiles carry axis changes.
-        var profile = TuneProfile.Capture(session, "axis test");
-        Assert.Single(profile.Axes);
+        Assert.Single(session.ChangedAxes());
     }
 
     [Fact]
@@ -488,13 +486,6 @@ public class RealFileTests(ITestOutputHelper output)
         var hbn = session.ReadWorking("KFLDHBN");
         session.SetValue("KFLDHBN", 0, 0, 3.0 > hbn[0, 0] ? 3.0 : hbn[0, 0]);
         Assert.DoesNotContain(SafetyChecker.Check(session), f => f.Map == "KFLDHBN");
-
-        // Profiles carry the sensor choice.
-        var profile = TuneProfile.Capture(session, "3 bar");
-        Assert.Equal(MapSensor.ThreeBar, profile.MapSensor);
-        var other = TuneSession.Open(paths.Bin, XdfParser.Load(paths.Xdf));
-        profile.ApplyTo(other);
-        Assert.True(other.Working.Bytes.SequenceEqual(session.Working.Bytes));
 
         // Back to the stock sensor: unedited values go back to stock bytes, edited ones keep their real value.
         session.RevertToStock("KFLDHBN");
