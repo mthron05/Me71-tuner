@@ -132,15 +132,40 @@ public partial class MainWindow : Window
         _lastSavedPath = null;
         var missing = session.Maps.Count(m => !m.IsAvailable && m.Map.RequiredPatch == PatchKind.None);
         FileStatus.Text = $"{Path.GetFileName(session.StockPath)}  |  {session.Identification}  |  definition {session.Definition.Title}"
-            + (missing > 0 ? $"  |  {missing} map(s) not in this definition (grey in the list)" : "");
+            + (missing > 0 ? $"  |  {missing} map(s) not in this definition (grey in the list)" : "")
+            + (session.DefinitionNotes.Count > 0 ? $"  |  {session.DefinitionNotes.Count} XDF entries corrected (see Help)" : "");
         BuildTree();
         ShowMap(null);
         RefreshFindings();
         UpdateChecksumStatus();
         UpdateToolButtons();
         ResetEditingState();
+        if (session.DefinitionNotes.Count > 0 && !string.Equals(_settings.CorrectionsShownFor, xdfPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _settings.CorrectionsShownFor = xdfPath;
+            _settings.Save();
+            ShowCorrections(session);
+        }
         return true;
     }
+
+    private void Corrections_Click(object sender, RoutedEventArgs e)
+    {
+        if (_session is not null)
+        {
+            ShowCorrections(_session);
+        }
+    }
+
+    private void ShowCorrections(TuneSession session) =>
+        MessageBox.Show(this,
+            session.DefinitionNotes.Count == 0
+                ? "No known mistakes were found in this XDF."
+                : "Some entries in this XDF point at the wrong place in the ECU file. The app uses the addresses the ECU code really reads instead. "
+                    + "Your XDF file itself isn't changed, so TunerPro still shows the old ones.\n\n- " + string.Join("\n- ", session.DefinitionNotes)
+                    + "\n\nIf you edited these maps or their axes before (in TunerPro or build 45 or earlier), check them again. "
+                    + "You can reopen this list from the Help menu.",
+            "XDF corrections", MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void UpdateToolButtons()
     {
@@ -412,10 +437,10 @@ public partial class MainWindow : Window
         if (adding)
         {
             var confirm = MessageBox.Show(this,
-                "A 3 or 4 bar sensor reads above 2560 hPa, which stock ME7.1 can't store. This adds the \"5120\" patch from your S4wiki definition:\n\n" +
+                "A 3 or 4 bar sensor reads above 2560 hPa, which stock ME7.1 can't store. This adds the \"5120\" patch from your S4wiki definition, plus the pressure limits that list misses:\n\n" +
                 "  - 9 code constants change so pressure is stored at half resolution (up to 5120 hPa).\n" +
                 $"  - {Pressure5120Patch.Rules.Count} pressure-based values are halved or doubled so they keep the same real value. Maps you see read the same as before.\n" +
-                $"  - Entries the definition marks unchanged or unsure are left alone: {string.Join(", ", Pressure5120Patch.LeftAlone)}.\n\n" +
+                $"  - Entries the definition marks unchanged or unsure are left alone, because no pressure check in the ECU code needs them changed: {string.Join(", ", Pressure5120Patch.LeftAlone)}.\n\n" +
                 "The sensor's slope (DSLGRAD) and offset (DSLOFS) are filled in for you:\n" +
                 "  3 bar: DSLGRAD 658.82, DSLOFS -63.53.   4 bar: DSLGRAD 875, DSLOFS 62.5.\n" +
                 "Overwrite them if your sensor's data sheet says otherwise.\n\n" +
@@ -482,9 +507,9 @@ public partial class MainWindow : Window
                 return;
             }
             var confirm = MessageBox.Show(this,
-                "Stock KFZW and KFZW2 read load on an 8-bit axis that stops at 191%. This adds the 16-bit load axis patch from your S4wiki definition " +
+                "Stock KFZW, KFZW2 and KFZWMS (latest allowed timing) read load on an 8-bit axis that stops at 191%. This adds the 16-bit load axis patch from your S4wiki definition " +
                 "(two instructions at 0x5F49 and a new axis at 0x10030).\n\n" +
-                "The new axis starts as a copy of the stock one, so timing doesn't change until you edit \"" + LoadAxisPatch.AxisMapName + "\" under Timing.\n\n" +
+                "The new axis starts as a copy of the stock one, so timing doesn't change until you edit \"" + LoadAxisPatch.AxisMapName + "\" under Timing. All three maps then follow that axis.\n\n" +
                 "This patch hasn't been tested on a running car by this app. Add it?",
                 "Add the 16-bit load axis", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (confirm != MessageBoxResult.Yes)
@@ -503,7 +528,7 @@ public partial class MainWindow : Window
             SyncPatchCombos();
             return;
         }
-        if (MessageBox.Show(this, "Go back to the stock 8-bit axis? Edits to the 16-bit axis are lost; KFZW and KFZW2 values are kept.", "Load axis",
+        if (MessageBox.Show(this, "Go back to the stock 8-bit axis? Edits to the 16-bit axis are lost; KFZW, KFZW2 and KFZWMS values are kept.", "Load axis",
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             SyncPatchCombos();

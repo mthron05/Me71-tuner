@@ -27,6 +27,9 @@ public sealed class AppSettings
 
     public string? LastXdfPath { get; set; }
 
+    /// <summary>The XDF whose list of corrected entries was last shown, so it isn't shown on every open.</summary>
+    public string? CorrectionsShownFor { get; set; }
+
     /// <summary>Project files, most recent first.</summary>
     public List<string> RecentProjects { get; set; } = [];
 

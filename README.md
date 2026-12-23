@@ -46,13 +46,15 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
      driver. It has not been tested on a running car by this project; have boot-mode recovery ready.
    - *MAP sensor* dropdown (stock 2.5 bar, 3 bar, 4 bar): 3 and 4 bar add the "5120" patch from the S4wiki
      definition (9 code constants, plus every pressure value it lists halved or doubled so it keeps its real
-     value). Entries the definition marks unchanged or unsure are left alone and listed for you to review. You
+     value), and also rescales 10 pressure limits that list misses, such as the hot-engine boost limit LDPBN and the
+     believable ambient pressure range PUSMIN/PUSMAX. Files patched without those (builds up to 45) get a warning
+     when opened. Entries no pressure check uses are left alone and listed.
      DSLGRAD/DSLOFS are filled in (3 bar 658.82 / -63.53, 4 bar 875 / 62.5, supplied by the owner; overwrite them
      if your sensor differs). Those values are for Bosch 0 281 002 401 (3 bar) and 0 281 006 059 (4 bar). Safety
      checks use the sensor's range (3000 / 4000 hPa) as the boost ceiling, and check that the boost sensor fault
      voltages (UADPLMN/UADPLMX) still cover the whole range with the new slope and offset. Picking stock again takes
      the patch out and puts the file's values back.
-   - *Load axis* dropdown: "16-bit" adds the definition's 16-bit KFZW/KFZW2 load axis patch so ignition maps can
+   - *Load axis* dropdown: "16-bit" adds the definition's 16-bit KFZW/KFZW2/KFZWMS load axis patch so ignition maps can
      go above 191% load. The new axis starts as a copy of stock and shows up as "KFZW load axis" under Timing.
    - Both patches are only installed when the code bytes match stock 0002 exactly, are saved in profiles, and
      haven't been tested on a running car by this project.
@@ -115,10 +117,14 @@ free [NefMoto flasher](https://github.com/NefMoto/NefMotoOpenSource).
     check reports cranking time, flare, dips or stalls and the logged fuel error by coolant band, which you can copy
     into the factor box to review. No values are chosen for you.
 
+16. **XDF corrections**: when a file is opened, known mistakes in the community 8D0907551M XDFs are fixed in memory
+    (your .xdf isn't changed), for example KFTARX pointing at the reverse pedal map's rpm axis. Help > Corrections
+    made to this XDF lists them.
+
 17. **Rpm / load axes everywhere** (Tools menu or panel): raise the rpm or load range of every map at once. All
     stored rpm or load axes are listed with the maps that read them; breakpoints above "From" are spread so the top
     lands on your new maximum, and every map is re-interpolated (values above the old top hold the old top value
-    until you tune them). Stock load axes are 8-bit and stop at 191.25%; only KFZW/KFZW2 with the 16-bit load axis
+    until you tune them). Stock load axes are 8-bit and stop at 191.25%; only KFZW, KFZW2 and KFZWMS with the 16-bit load axis
     patch (and a few 16-bit axes) go higher, and those that can't are listed with the reason.
 
 18. **Live view** (toolbar "● Live view", or Logging menu): runs ME7Logger in the background and highlights, a few

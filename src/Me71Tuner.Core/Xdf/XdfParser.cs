@@ -29,7 +29,7 @@ public static class XdfParser
 
         var header = root.Element("XDFHEADER") ?? throw new FormatException("XDF has no XDFHEADER");
         var title = header.Element("deftitle")?.Value.Trim() ?? "";
-        var baseOffset = ParseInt(header.Element("baseoffset")?.Value) ?? 0;
+        var baseOffset = ParseBaseOffset(header);
         var region = header.Element("REGION");
         var imageSize = ParseInt(region?.Attribute("size")?.Value) ?? 0;
 
@@ -54,6 +54,14 @@ public static class XdfParser
         }
 
         return new XdfDefinition(title, baseOffset, imageSize, tables);
+    }
+
+    /// <summary>Older files write &lt;baseoffset&gt;N&lt;/baseoffset&gt;, newer ones &lt;BASEOFFSET offset="N" subtract="0|1" /&gt;.</summary>
+    private static int ParseBaseOffset(XElement header)
+    {
+        var element = header.Elements().FirstOrDefault(e => e.Name.LocalName.Equals("baseoffset", StringComparison.OrdinalIgnoreCase));
+        var offset = ParseInt(element?.Attribute("offset")?.Value) ?? ParseInt(element?.Value) ?? 0;
+        return ParseInt(element?.Attribute("subtract")?.Value) is 1 ? -offset : offset;
     }
 
     private static XdfTable ParseTable(XElement element, IReadOnlyDictionary<int, string> categories, int baseOffset)

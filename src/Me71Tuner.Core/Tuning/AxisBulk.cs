@@ -116,7 +116,7 @@ public static class AxisBulk
             {
                 plans.Add(new(axis, axis.Values,
                     $"it can store at most {axis.MaxStorable:0.##} {axis.Units}" + (axis.Kind == AxisKind.Load && axis.MaxStorable < 200
-                        ? " (an 8-bit load axis; only KFZW/KFZW2 have the 16-bit load axis patch)"
+                        ? " (an 8-bit load axis; only KFZW, KFZW2 and KFZWMS have the 16-bit load axis patch)"
                         : "")));
                 continue;
             }

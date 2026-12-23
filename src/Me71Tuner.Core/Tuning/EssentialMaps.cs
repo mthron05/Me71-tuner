@@ -106,7 +106,7 @@ public static class EssentialMaps
         new("KFZW2", MapGroup.Timing, "Base ignition timing, second cam state", "Fuel octane or power"),
         new("KFZWOP", MapGroup.Timing, "Optimal timing for the torque model", "Kept in step with KFZW"),
         new("KFZWOP2", MapGroup.Timing, "Optimal timing for the torque model, second cam state", "Kept in step with KFZW2"),
-        new(LoadAxisPatch.AxisMapName, MapGroup.Timing, "Load points (%) of KFZW and KFZW2 once the 16-bit axis is installed", "Load above 191%",
+        new(LoadAxisPatch.AxisMapName, MapGroup.Timing, "Load points (%) of KFZW, KFZW2 and KFZWMS once the 16-bit axis is installed", "Load above 191%",
             PatchKind.LoadAxis16Bit, LoadAxisPatch.AxisXdfTitle),
         new("KFZWWLNM", MapGroup.Timing, "Intake-temp timing correction", "Hot intake temps"),
 

@@ -100,6 +100,7 @@
             <MenuItem Header="_Help">
                 <MenuItem Header="_Getting started" Click="HelpStart_Click" />
                 <MenuItem Header="_Map names and terms" Click="HelpTerms_Click" />
+                <MenuItem Header="_Corrections made to this XDF" Click="Corrections_Click" IsEnabled="{Binding IsEnabled, ElementName=LogsButton}" />
                 <MenuItem Header="Open the Bosch ME7 _function sheet (PDF, S4wiki)" Click="HelpSheet_Click" />
                 <MenuItem Header="How _ME7 works (torque structure)" Click="HelpMe7_Click" />
                 <MenuItem Header="_About the Bosch function sheets" Click="HelpSheets_Click" />

@@ -124,7 +124,7 @@ public sealed class TuneSession
         RebuildBaseline();
     }
 
-    /// <summary>Goes back to the stock 8-bit axis. Edits to the 16-bit axis are lost; KFZW/KFZW2 values are kept.</summary>
+    /// <summary>Goes back to the stock 8-bit axis. Edits to the 16-bit axis are lost; map values are kept.</summary>
     public void RemoveLoadAxis()
     {
         if (!LoadAxisAddedThisSession)
@@ -221,6 +221,12 @@ public sealed class TuneSession
             }
             table = sixteen;
         }
+        else if (LoadAxisInstalled && table.XAxis?.Data?.Address == LoadAxisPatch.StockAxisDataAddress
+            && LoadAxisPatch.SixteenBitVariant(Definition, "KFZW")?.XAxis is { } shared)
+        {
+            // KFZWMS uses the same looked-up load position as KFZW, so it moves to the 16-bit axis with it.
+            table = table with { XAxis = shared };
+        }
         if (Pressure5120Installed && _pressureDisplayFactors.Value is { } factors)
         {
             table = WithPressureScaling(table, factors);
@@ -278,14 +284,25 @@ public sealed class TuneSession
             warnings.Add($"The file is software version {version} but the definition says {defVersion}. If the addresses differ, maps will read wrong values.");
         }
 
-        var session = new TuneSession(stockPath, image, definition, id);
+        var (corrected, corrections) = DefinitionCorrections.Apply(definition, image);
+        var session = new TuneSession(stockPath, image, corrected, id) { DefinitionNotes = corrections };
         warnings.AddRange(session.DefinitionFitProblems());
+        if (Pressure5120Patch.UnscaledLimits(image) is { Count: > 0 } unscaled)
+        {
+            warnings.Add("This file has the 5120 (3/4 bar sensor) patch, but these pressure limits still hold their stock numbers: "
+                + string.Join(", ", unscaled) + ". With the patch the ECU reads them as twice the pressure, so the hot-engine boost limit (LDPBN), for example, "
+                + "allows about 3000 hPa instead of 1500. Files saved by build 45 or earlier have this. To fix it, open the file you started from "
+                + "and choose the MAP sensor again, or halve the values yourself.");
+        }
         session.OpenWarnings = warnings;
         return session;
     }
 
     /// <summary>Things to double-check about this file and definition, found when it was opened.</summary>
     public IReadOnlyList<string> OpenWarnings { get; private set; } = [];
+
+    /// <summary>Known mistakes in the definition that were fixed for this session (see <see cref="DefinitionCorrections"/>).</summary>
+    public IReadOnlyList<string> DefinitionNotes { get; private init; } = [];
 
     /// <summary>
     /// A quick test that the definition fits the file: axes of a few core maps must rise, as every real ME7 axis does.

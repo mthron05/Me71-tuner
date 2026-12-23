@@ -85,9 +85,10 @@ public static class SafetyChecker
         if (session.TryGetTable("MLHFM", out _))
         {
             var mlhfm = session.ReadWorking("MLHFM");
-            for (var c = 1; c < mlhfm.GetLength(1); c++)
+            var points = mlhfm.Cast<double>().ToList(); // one row or one column, depending on the definition
+            for (var c = 1; c < points.Count; c++)
             {
-                if (mlhfm[0, c] < mlhfm[0, c - 1])
+                if (points[c] < points[c - 1])
                 {
                     findings.Add(new(Severity.Error, "MLHFM", $"The MAF curve goes down at point {c}. It must never decrease as voltage rises."));
                     break;
@@ -179,7 +180,7 @@ public static class SafetyChecker
         if (session.Pressure5120AddedThisSession)
         {
             findings.Add(new(Severity.Warning, "5120",
-                "This file adds the 5120 pressure patch from the S4wiki definition. It hasn't been tested on a running car by this app. "
+                "This file adds the 5120 pressure patch from the S4wiki definition, plus the pressure limits that list misses. It hasn't been tested on a running car by this app. "
                 + $"Entries the definition marks unchanged or unsure were left alone: {string.Join(", ", Pressure5120Patch.LeftAlone)}. Review them yourself, and have boot-mode recovery ready before flashing."));
         }
         if (MapSensorScaling.FaultRange(session) is { } range)

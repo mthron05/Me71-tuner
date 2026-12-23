@@ -10,6 +10,7 @@ namespace Me71Tuner.Core.Tuning;
 /// This patch, published in the S4wiki 0002 definition (category "16bKFZW"), changes two instructions so the
 /// ignition lookup reads a 16-bit load axis (0.0234375% per step, up to 1536%) from empty flash at 0x10030.
 /// The new axis starts as a copy of the stock one, so timing is unchanged until you edit the axis yourself.
+/// The ECU looks load up once for all ignition maps, so KFZWMS (latest allowed timing) moves to the new axis too.
 /// </summary>
 public static class LoadAxisPatch
 {
@@ -32,6 +33,7 @@ public static class LoadAxisPatch
 
     /// <summary>File offset of the stock 8-bit load axis (count byte, then 12 points).</summary>
     public const int StockAxisHeaderAddress = 0x100FE;
+    public const int StockAxisDataAddress = StockAxisHeaderAddress + 1;
 
     public static readonly byte[] Patch1Stock = [0xFC, 0xFE, 0x00, 0xC2, 0xFD, 0x8B, 0xF9, 0xF2];
     public static readonly byte[] Patch1New = [0xFC, 0x30, 0x00, 0xF2, 0xFD, 0x90, 0xF9, 0xF2];

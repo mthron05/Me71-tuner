@@ -9,9 +9,10 @@ namespace Me71Tuner.Core.Tuning;
 /// Stock ME7 stores pressure in 16 bits at 0.039 hPa per step, so nothing above about 2560 hPa can be
 /// represented. The hack doubles that step (0.078 hPa), which halves every stored pressure: the code constants
 /// that divide by 1013 hPa are changed, and every pressure-based value is halved (or, for values stored per
-/// hPa, doubled) so it means the same thing as before. The list below is exactly what the S4wiki 0002
-/// definition marks in its "5120" categories. Entries the definition marks "unchanged" or "leave alone?" are
-/// left as they are and listed in <see cref="LeftAlone"/> for you to review.
+/// hPa, doubled) so it means the same thing as before. <see cref="Rules"/> starts with what the S4wiki 0002
+/// definition marks in its "5120" categories. That list misses some limits, so the ones at the end were added by
+/// following every place the stock code compares a fixed value with a pressure. Entries the definition marks
+/// "unchanged" or "leave alone?" that no pressure comparison uses are listed in <see cref="LeftAlone"/>.
 /// </summary>
 public static class Pressure5120Patch
 {
@@ -25,7 +26,9 @@ public static class Pressure5120Patch
     }
 
     /// <summary>One value, map or axis the patch rescales. <see cref="Axis"/> is "x" when the target is the map's x axis.</summary>
-    public sealed record Rule(string Title, Op Op, string? Axis = null);
+    /// <param name="At">Where the value is, for limits the definition's 5120 list doesn't have (else it's looked up there).</param>
+    /// <param name="Stock">The stock numbers at <paramref name="At"/>, to spot files where they were never rescaled.</param>
+    public sealed record Rule(string Title, Op Op, string? Axis = null, EmbeddedData? At = null, long[]? Stock = null);
 
     public sealed record CodeConstant(string Title, int Address, byte[] Stock, byte[] New);
 
@@ -92,13 +95,29 @@ public static class Pressure5120Patch
         new("KFURL", Op.Double),
         new("KVLAD", Op.Double),
         new("LADFIL", Op.Double),
+
+        // Limits the S4wiki list leaves out or marks unsure. The code compares each with a pressure, so left alone
+        // they would mean twice the pressure. Same addresses and stock values in 0001 and 0002.
+        Limit("LDPBN", 0x1985E, 8, 150, 150, 155, 152, 149, 145, 140, 135), // boost limit with a hot engine, 1350-1550 hPa
+        Limit("ELDOB", 0x197AA, 8, 5), // over-target margin of the overboost timer, 50 hPa
+        Limit("DPUPS", 0x10D95, 8, 30), // 300 hPa
+        Limit("NDLDRAPU axis", 0x19998, 8, 140, 200), // ambient pressure points, 700 and 1000 hPa
+        Limit("DIFFMAX", 0x168DC, 16, 51), // 2 hPa
+        Limit("PUSMAX", 0x168DE, 16, 29440), // highest believable ambient pressure, 1150 hPa
+        Limit("PUSMIN", 0x168E0, 16, 11520), // lowest believable ambient pressure, 450 hPa
+        Limit("DPLSDWG", 0x156D8, 16, 0, 100, 1000, 2000, 3000, 4000, 5400, 6555), // 0 to 256 hPa
+        Limit("Boost sensor check at 0x1BE88 (no name in the XDF)", 0x1BE88, 16, 5376), // 210 hPa
+        Limit("PSAPES", 0x1C2BE, 16, 25933), // 1013 hPa
     ];
+
+    private static Rule Limit(string title, int address, int bits, params long[] stock) =>
+        new(title, Op.Half, null, new EmbeddedData(address, bits, Signed: false, LsbFirst: bits == 16, ColumnMajor: false, 1, stock.Length), stock);
 
     /// <summary>Entries in the definition's 5120 list that it marks unchanged or unsure. The patch doesn't touch them.</summary>
     public static IReadOnlyList<string> LeftAlone { get; } =
     [
-        "DPUPS", "ZDSU", "DSUOFS", "PUSPSMX", "FHOKH", "CWGGPBKV", "FBKVP", "DPBKVEVKEP",
-        "FHODSL", "FHODTEA", "FHOE", "FHOKOB", "LDPBN", "SPS08LDUW",
+        "ZDSU", "DSUOFS", "PUSPSMX", "FHOKH", "CWGGPBKV", "FBKVP", "DPBKVEVKEP",
+        "FHODSL", "FHODTEA", "FHOE", "FHOKOB", "SPS08LDUW",
     ];
 
     /// <summary>Finds every rule's bytes in the definition's 5120 entries. Throws if any is missing or they overlap.</summary>
@@ -107,6 +126,11 @@ public static class Pressure5120Patch
         var resolved = new List<ResolvedRule>();
         foreach (var rule in Rules)
         {
+            if (rule.At is { } at)
+            {
+                resolved.Add(new ResolvedRule(rule, at));
+                continue;
+            }
             var entry = definition.FindAll(rule.Title)
                 .FirstOrDefault(t => t.Categories.Any(c => c.StartsWith(Category + " - ", StringComparison.Ordinal)))
                 ?? throw new InvalidOperationException($"The definition has no 5120 entry for {rule.Title}.");
@@ -139,6 +163,17 @@ public static class Pressure5120Patch
     public static bool IsInstalled(RomImage image) =>
         image.Length == RomImage.Me71FlashSize
         && CodeConstants.All(c => image.Bytes.Slice(c.Address, c.New.Length).SequenceEqual(c.New));
+
+    /// <summary>
+    /// Limits that still hold their stock numbers in a file that has the patch, so the ECU reads them as twice the
+    /// pressure. Happens with this app's builds up to 45 and with patches made from the S4wiki list alone.
+    /// </summary>
+    public static IReadOnlyList<string> UnscaledLimits(RomImage image) =>
+        !IsInstalled(image)
+            ? []
+            : Rules.Where(r => r.At is { } at && r.Stock is { } stock && Cells(at).Select(c => image.ReadRaw(at, c.Row, c.Col)).SequenceEqual(stock))
+                .Select(r => r.Title)
+                .ToList();
 
     public static string? CheckCanInstall(XdfDefinition definition, RomImage image)
     {

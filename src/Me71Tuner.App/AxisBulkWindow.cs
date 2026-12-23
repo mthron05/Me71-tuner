@@ -50,7 +50,7 @@ public sealed class AxisBulkWindow : Window
                 + "breakpoints at or below \"From\" stay where they are, the ones above are spread out so the top one lands on your new maximum. "
                 + "With re-interpolation on, every map that reads a changed axis gets its old values back at the same rpm/load, and the new "
                 + "points above the old top hold the old top value until you tune them. Limits: rpm axes go to 10200 rpm or more; stock load "
-                + "axes are 8-bit and stop at 191.25%, so only KFZW/KFZW2 (with the 16-bit load axis patch) and a few 16-bit axes can go higher.",
+                + "axes are 8-bit and stop at 191.25%, so only KFZW, KFZW2 and KFZWMS (with the 16-bit load axis patch) and a few 16-bit axes can go higher.",
         });
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(Label("Axes:"));
