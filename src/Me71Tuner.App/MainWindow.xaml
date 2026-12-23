@@ -27,6 +27,8 @@
                 <MenuItem Header="_Save base file..." Click="Save_Click" IsEnabled="{Binding IsEnabled, ElementName=SaveButton}" InputGestureText="Ctrl+S" />
                 <MenuItem Header="Start _over (undo everything since opening)" Click="StartOver_Click" IsEnabled="{Binding IsEnabled, ElementName=StartOverButton}" />
                 <Separator />
+                <MenuItem Header="Check and _fix checksums of any file..." Click="FixChecksums_Click" />
+                <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
             <MenuItem Header="_Settings">
@@ -48,6 +50,8 @@
                 <Button x:Name="SaveButton" Content="Save base file..." Click="Save_Click" IsEnabled="False" Style="{StaticResource AccentButton}"
                         ToolTip="Check safety, correct and verify checksums, then save as a new file" />
                 <Separator />
+                <Button Content="Fix checksums..." Click="FixChecksums_Click" Padding="8,3"
+                        ToolTip="Check and correct the checksums of any 1 MB ECU file, for example one saved from TunerPro, without opening it here" />
                 <Button x:Name="StartOverButton" Content="Start over" Click="StartOver_Click" IsEnabled="False" Padding="8,3"
                         ToolTip="Reopen the file you opened, dropping every change made since" />
             </ToolBar>

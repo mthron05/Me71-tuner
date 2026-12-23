@@ -18,7 +18,7 @@ Nothing in it assumes a particular car's hardware: everything is entered by you.
    axis, 5120, deletes, switches), and whether each was in the file or added now.
 3. **Hardware**: MAP sensor (3 or 4 bar adds the 5120 patch and fills in DSLGRAD/DSLOFS for the Bosch part), 16-bit
    ignition load axis (KFZW/KFZW2/KFZWMS above 191%), injectors (KRKTE calculator, E85 / ethanol content), MAF housing
-   or Hitachi/Bosch sensor (MLHFM/MLOFS scaling), throttle body size (KFMSNWDK/KFWDKMSN/WDKUGDN), and rpm/load axes
+   or Hitachi/Bosch sensor (MLHFM/MLOFS scaling), throttle body size (KFMSNWDK/KFWDKMSN/WDKUGDN; the stock bore starts at 70 mm, the B5 S4 size owners report), and rpm/load axes
    everywhere (raise the range of every map at once, every map re-interpolated).
 4. **Patches**: setzi62's 2-step / no-lift shift (S4wiki). It needs the later-style coil driver.
 5. **Removed parts**: EGT sensors, N249 diverter valve. **Switches**: MSR off, ASR off, anti-judder off at full
@@ -29,6 +29,8 @@ Nothing in it assumes a particular car's hardware: everything is entered by you.
    Safety checks block saving on errors and need a tick for warnings.
 8. **Save** a new file. ME7Sum corrects the checksums in a temporary copy, checks it again, and only then writes the
    name you chose. The file you opened is never overwritten.
+9. **Fix checksums** (toolbar or File menu) checks any 1 MB file, for example one saved from TunerPro, and writes a
+   corrected copy that ME7Sum has verified again.
 
 Then open the saved file in TunerPro with the XDF for this software version. With the 5120 patch, use the XDF's
 "5120" entries for pressure maps (the plain entries read at half the real value). With the 16-bit load axis, edit the

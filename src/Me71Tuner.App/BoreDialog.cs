@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using Me71Tuner.Core.Tuning;
 
 namespace Me71Tuner.App;
 
@@ -24,9 +25,12 @@ public sealed class BoreDialog : Window
         var panel = new StackPanel { Margin = new Thickness(16) };
         panel.Children.Add(new TextBlock
         {
-            Text = "Measure the bore of your stock throttle body and enter the new one's.\nAirflow at each angle is scaled by the ratio of bore areas.",
+            Text = $"Stock B5 S4 2.7T throttle body: {ThrottleRescaler.TypicalStockBoreMm:0} mm bore (as owners report it; some say 65 mm on some years).\n"
+                + "If yours measures differently, change the stock bore. Then enter the new throttle body's bore.\n"
+                + "Airflow at each angle is scaled by the ratio of bore areas.",
             Margin = new Thickness(0, 0, 0, 12),
         });
+        _stock.Text = ThrottleRescaler.TypicalStockBoreMm.ToString("0", CultureInfo.CurrentCulture);
         panel.Children.Add(Row("Stock bore (mm):", _stock));
         panel.Children.Add(Row("New bore (mm):", _new));
 
@@ -38,6 +42,7 @@ public sealed class BoreDialog : Window
         buttons.Children.Add(cancel);
         panel.Children.Add(buttons);
         Content = panel;
+        Loaded += (_, _) => _new.Focus();
     }
 
     private static StackPanel Row(string label, TextBox box)

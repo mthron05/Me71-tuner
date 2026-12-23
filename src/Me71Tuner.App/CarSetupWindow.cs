@@ -80,7 +80,7 @@ public sealed class CarSetupWindow : Window
             }
         };
         panel.Children.Add(Group("Throttle body",
-            Row("Stock bore (mm)", _tbStock), Row("New bore (mm)", _tbNew)));
+            Row($"Stock bore (mm, B5 S4 usually {ThrottleRescaler.TypicalStockBoreMm:0})", _tbStock), Row("New bore (mm)", _tbNew)));
         panel.Children.Add(Group("Patches, deletes and switches",
             _loadAxis, _egt, _n249, _msr, _asr, _armd,
             Row("Soft launch limiter rpm (NMAX)", _launch), Row("Redline (NMAXOG)", _redline)));
@@ -96,6 +96,15 @@ public sealed class CarSetupWindow : Window
         buttons.Children.Add(close);
         panel.Children.Add(buttons);
         Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+
+        // Typing a new bore starts the stock bore at the usual B5 S4 size; it can be changed.
+        _tbNew.TextChanged += (_, _) =>
+        {
+            if (_tbNew.Text.Trim().Length > 0 && _tbStock.Text.Trim().Length == 0)
+            {
+                _tbStock.Text = ThrottleRescaler.TypicalStockBoreMm.ToString("0", CultureInfo.CurrentCulture);
+            }
+        };
 
         if (initial is not null)
         {

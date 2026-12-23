@@ -276,7 +276,8 @@ public static partial class MapHelp
         "4. Save the base file (File > Save, or Ctrl+S). Checksums are corrected and verified with the built-in ME7Sum.\n" +
         "   The file you opened is never changed.\n" +
         "5. Open the saved file in TunerPro with the XDF for this software version and tune it there.\n" +
-        "   With the 5120 patch, use the XDF's \"5120\" entries for pressure maps; with the 16-bit load axis, use its 16-bit axis entry.\n";
+        "   With the 5120 patch, use the XDF's \"5120\" entries for pressure maps; with the 16-bit load axis, use its 16-bit axis entry.\n" +
+        "6. After saving a file from TunerPro, use Fix checksums (toolbar or File menu) to check and correct its checksums before flashing.\n";
 
     /// <summary>Umlauts, ß, or common German function words: only then is a description treated as German.</summary>
     [GeneratedRegex(@"[äöüÄÖÜß]|(?<![\p{L}])(für|und|bei|nach|der|die|das|des|zur|mit|keine|ab|im|von)(?![\p{L}])", RegexOptions.IgnoreCase)]

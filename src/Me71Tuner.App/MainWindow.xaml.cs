@@ -141,10 +141,88 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Checks any ECU file's checksums with the built-in ME7Sum and, if they fail, writes a corrected copy.</summary>
+    private async void FixChecksums_Click(object sender, RoutedEventArgs e)
+    {
+        if (Me7Sum() is not { } tool)
+        {
+            MessageBox.Show(this, "The checksum tool (tools\\me7sum.exe) is missing. Unzip the whole download, keeping the tools folder next to ME7Workshop.exe.",
+                "Fix checksums", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var open = new OpenFileDialog
+        {
+            Title = "Pick the ECU file to check (for example one saved from TunerPro)",
+            Filter = "ECU image (*.bin)|*.bin|All files (*.*)|*.*",
+        };
+        if (open.ShowDialog(this) != true)
+        {
+            return;
+        }
+        var input = open.FileName;
+        ChecksumResult check;
+        ChecksumStatus.Text = "Checking checksums...";
+        try
+        {
+            check = await tool.CheckAsync(input);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, "ME7Sum couldn't run: " + ex.Message, "Fix checksums", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        finally
+        {
+            UpdateChecksumStatus();
+        }
+        if (check.Ok)
+        {
+            MessageBox.Show(this, $"{Path.GetFileName(input)}: all checksums pass. Nothing to fix.", "Checksums OK",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var answer = MessageBox.Show(this,
+            $"{Path.GetFileName(input)}: {(check.ErrorsFound > 0 ? $"{check.ErrorsFound} checksum error(s)" : "the checksums don't pass")}.\n\n"
+            + "Correct them? You choose where to save the corrected file next (pick the same file to replace it).",
+            "Checksums fail", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+        var save = new SaveFileDialog
+        {
+            Title = "Save the corrected file",
+            Filter = "ECU image (*.bin)|*.bin",
+            InitialDirectory = Path.GetDirectoryName(input),
+            FileName = Path.GetFileNameWithoutExtension(input) + "-checksummed.bin",
+        };
+        if (save.ShowDialog(this) != true)
+        {
+            return;
+        }
+        ChecksumStatus.Text = "Correcting and verifying checksums...";
+        try
+        {
+            var result = await ChecksumGate.FixFileAsync(tool, input, save.FileName);
+            MessageBox.Show(this,
+                result.Saved ? $"Saved {result.Path}\n\nChecksums corrected and verified by ME7Sum." : result.Message,
+                result.Saved ? "Checksums fixed" : "Not saved", MessageBoxButton.OK, result.Saved ? MessageBoxImage.Information : MessageBoxImage.Error);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(this, ex.Message, "Not saved", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            UpdateChecksumStatus();
+        }
+    }
+
     /// <summary>What to keep in mind when the saved file is opened in TunerPro.</summary>
     private string TunerProNote()
     {
-        var note = "Next: open this file in TunerPro with the XDF for this software version and tune it there.";
+        var note = "Next: open this file in TunerPro with the XDF for this software version and tune it there. "
+            + "After saving from TunerPro, use Fix checksums (toolbar) before you flash.";
         if (_session?.Pressure5120Installed == true)
         {
             note += "\n\nThe 5120 patch stores pressures at half resolution. In TunerPro use the \"5120\" entries of your XDF for those maps, "

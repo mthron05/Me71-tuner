@@ -18,6 +18,13 @@ public static class ThrottleRescaler
 {
     public static readonly string[] Maps = ["KFMSNWDK", "KFWDKMSN", "WDKUGDN"];
 
+    /// <summary>
+    /// Stock B5 S4 2.7T throttle bore (the same unit as the Porsche Boxster 2.7: 70 mm plate on a 65 x 65 mm flange),
+    /// as owners report it on Audizine. Not a Bosch or Audi figure, and some owners report 65 mm on some years,
+    /// so the app only uses it as a starting value the user can change.
+    /// </summary>
+    public const double TypicalStockBoreMm = 70;
+
     public static ThrottleRescaleResult Apply(TuneSession session, double stockBoreMm, double newBoreMm)
     {
         if (!(stockBoreMm is > 30 and < 120) || !(newBoreMm is > 30 and < 120))

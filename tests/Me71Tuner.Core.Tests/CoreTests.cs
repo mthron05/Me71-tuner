@@ -196,6 +196,28 @@ public class ChecksumGateTests
     }
 
     [Fact]
+    public async Task FixesAFileInPlaceOnlyWhenItVerifies()
+    {
+        var dir = TestRom.TempDir();
+        var file = TestRom.WriteImage(dir);
+        var before = File.ReadAllBytes(file);
+
+        var ok = await ChecksumGate.FixFileAsync(new FakeTool(true, true), file, file);
+        Assert.True(ok.Saved);
+        Assert.Equal(before, File.ReadAllBytes(file));
+
+        var other = Path.Combine(dir, "fixed.bin");
+        Assert.False((await ChecksumGate.FixFileAsync(new FakeTool(true, false), file, other)).Saved);
+        Assert.False(File.Exists(other));
+        Assert.False((await ChecksumGate.FixFileAsync(new FakeTool(false, true), file, other)).Saved);
+        Assert.False(File.Exists(other));
+
+        var small = Path.Combine(dir, "small.bin");
+        File.WriteAllBytes(small, new byte[1000]);
+        Assert.False((await ChecksumGate.FixFileAsync(new FakeTool(true, true), small, other)).Saved);
+    }
+
+    [Fact]
     public async Task SavesOnlyWhenCorrectionAndVerificationPass()
     {
         var dir = TestRom.TempDir();

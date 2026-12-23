@@ -174,4 +174,53 @@ public static class ChecksumGate
             }
         }
     }
+
+    /// <summary>
+    /// Corrects the checksums of any 1 MB file (for example one saved from TunerPro) and checks them again.
+    /// The output may be the input itself: it is only replaced once the corrected copy passes.
+    /// </summary>
+    public static async Task<SaveResult> FixFileAsync(IChecksumTool tool, string inputPath, string outputPath, CancellationToken ct = default)
+    {
+        var length = new FileInfo(inputPath).Length;
+        if (length != Rom.RomImage.Me71FlashSize)
+        {
+            return new SaveResult(false, $"This file is {length:N0} bytes; an ME7.1 flash file is {Rom.RomImage.Me71FlashSize:N0} bytes. Nothing was changed.");
+        }
+        var tempDir = Path.Combine(Path.GetTempPath(), "me71-tuner-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        var copy = Path.Combine(tempDir, "input.bin");
+        var summed = Path.Combine(tempDir, "summed.bin");
+        try
+        {
+            File.Copy(inputPath, copy);
+            var corrected = await tool.CorrectAsync(copy, summed, ct);
+            if (!corrected.Ok || !File.Exists(summed))
+            {
+                return new SaveResult(false, "Checksum correction failed, so nothing was changed.\n\n" + corrected.Output);
+            }
+            var verified = await tool.CheckAsync(summed, ct);
+            if (!verified.Ok)
+            {
+                return new SaveResult(false, "Checksums still fail after correction, so nothing was changed.\n\n" + verified.Output);
+            }
+            if (new FileInfo(summed).Length != length)
+            {
+                return new SaveResult(false, "The checksum tool changed the file size, so nothing was changed.");
+            }
+            var fullOut = Path.GetFullPath(outputPath);
+            File.Copy(summed, fullOut, overwrite: true);
+            return new SaveResult(true, corrected.Output, fullOut);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+            catch (IOException)
+            {
+                // Temp files are harmless if they can't be removed.
+            }
+        }
+    }
 }
